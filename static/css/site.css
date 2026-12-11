@@ -1,0 +1,26 @@
+:root { color-scheme: light dark; --fg: #1c1c1e; --muted: #6b6b70; --bg: #ffffff; --accent: #f05138; --rule: #e5e5ea; --code-bg: #f6f6f8; }
+@media (prefers-color-scheme: dark) { :root { --fg: #f2f2f7; --muted: #a1a1a6; --bg: #151517; --rule: #2c2c2e; --code-bg: #1f1f22; } }
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 42rem; padding: 1.5rem 1.25rem 3rem; font: 1.0625rem/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: var(--fg); background: var(--bg); }
+a { color: var(--accent); }
+.site-header { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap; padding-bottom: 1rem; margin-bottom: 2rem; border-bottom: 1px solid var(--rule); }
+.site-title { font-weight: 700; font-size: 1.2rem; text-decoration: none; color: var(--fg); }
+.site-header nav a { margin-left: 1rem; text-decoration: none; }
+h1 { font-size: 1.9rem; line-height: 1.2; margin: 0 0 .5rem; }
+h2 { font-size: 1.3rem; margin-top: 2.2rem; }
+.meta, .versions, .tagline { color: var(--muted); }
+.meta, .versions { font-size: .9rem; margin: .2rem 0; }
+.versions { border-left: 3px solid var(--accent); padding-left: .6rem; }
+.post-list { list-style: none; padding: 0; }
+.post-list li { margin-bottom: 1.6rem; }
+.post-list li > a { font-size: 1.2rem; font-weight: 600; text-decoration: none; }
+.post-list .meta { display: block; }
+.post-list p { margin: .2rem 0 0; }
+img, video { max-width: 100%; height: auto; border-radius: 8px; }
+pre { padding: .9rem 1rem; overflow-x: auto; border-radius: 8px; font-size: .88rem; line-height: 1.5; background: var(--code-bg); }
+.chroma { background: var(--code-bg) !important; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9em; }
+:not(pre) > code { background: var(--code-bg); padding: .1em .35em; border-radius: 4px; }
+blockquote { margin: 1rem 0; padding-left: 1rem; border-left: 3px solid var(--rule); color: var(--muted); }
+.series { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid var(--rule); color: var(--muted); font-size: .95rem; }
+.site-footer { margin-top: 3rem; color: var(--muted); font-size: .85rem; }

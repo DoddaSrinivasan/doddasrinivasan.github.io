@@ -1,0 +1,17 @@
+baseURL = 'https://doddasrinivasan.github.io/'
+locale = 'en-us'
+title = 'Swift Beyond Apple'
+disableKinds = ['taxonomy', 'term']
+
+[params]
+  description = 'Field notes from taking one Swift app to iOS, Android, the web and the server.'
+  author = 'Srinivasan Dodda'
+
+[permalinks]
+  posts = '/:contentbasename/'
+
+[markup.highlight]
+  noClasses = false
+
+[outputs]
+  home = ['html']
