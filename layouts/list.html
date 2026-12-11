@@ -1,4 +1,9 @@
 {{ define "main" }}
 <h1>{{ .Title }}</h1>
+{{ with .Description }}<p class="tagline">{{ . }}</p>{{ end }}
+{{ if .RegularPages }}
 {{ partial "post-list.html" .RegularPages }}
+{{ else }}
+<p class="meta">{{ if .Params.coming_soon }}Coming later.{{ else }}First post coming soon.{{ end }}</p>
+{{ end }}
 {{ end }}

@@ -1,4 +1,17 @@
 {{ define "main" }}
-<p class="tagline">{{ site.Params.description }}</p>
-{{ partial "post-list.html" (where site.RegularPages "Section" "posts") }}
+<div class="intro">{{ .Content }}</div>
+<h2>Series</h2>
+<ul class="post-list">
+  {{ range site.Sections.ByWeight }}
+  <li>
+    {{ if .Params.coming_soon }}
+    <span class="series-title">{{ .Title }}</span>
+    <span class="meta">Coming later</span>
+    {{ else }}
+    <a href="{{ .RelPermalink }}">{{ .Title }}</a>
+    {{ end }}
+    {{ with .Description }}<p>{{ . }}</p>{{ end }}
+  </li>
+  {{ end }}
+</ul>
 {{ end }}

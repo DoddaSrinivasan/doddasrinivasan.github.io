@@ -5,7 +5,6 @@ draft: true
 kind: "Journey"
 description: "One app, started as iOS-only, now runs its Swift on a server, on Android and in the browser. Here is how it got there."
 versions: ""
-series_index: true
 ---
 
 <!--
