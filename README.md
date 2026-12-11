@@ -1,13 +1,13 @@
-# Swift Beyond Apple
+# Srinivasan Dodda
 
-Source for the blog. Built with [Hugo](https://gohugo.io); posts are Markdown files in `content/posts/`.
+Source for my site. Built with [Hugo](https://gohugo.io). Each series is a folder in `content/`, and its posts are Markdown files inside it.
 
 ## Write a post
 
 Start from one of the four templates: `war-story`, `how-to`, `decision` or `journey`.
 
 ```bash
-hugo new content posts/my-post-title.md --kind war-story
+hugo new content swift-beyond-apple/my-post-title.md --kind war-story
 ```
 
 Fill in `description` (one sentence, shown in the post list) and `versions` (for example

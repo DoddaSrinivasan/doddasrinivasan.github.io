@@ -14,7 +14,9 @@ h2 { font-size: 1.3rem; margin-top: 2.2rem; }
 .post-list { list-style: none; padding: 0; }
 .post-list li { margin-bottom: 1.6rem; }
 .post-list li > a { font-size: 1.2rem; font-weight: 600; text-decoration: none; }
+.post-list li > .series-title { font-size: 1.2rem; font-weight: 600; }
 .post-list .meta { display: block; }
+.intro { font-size: 1.15rem; }
 .post-list p { margin: .2rem 0 0; }
 img, video { max-width: 100%; height: auto; border-radius: 8px; }
 pre { padding: .9rem 1rem; overflow-x: auto; border-radius: 8px; font-size: .88rem; line-height: 1.5; background: var(--code-bg); }
