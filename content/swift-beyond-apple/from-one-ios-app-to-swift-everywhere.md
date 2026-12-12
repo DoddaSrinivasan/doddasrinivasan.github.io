@@ -234,24 +234,18 @@ Two years in, this is the picture. One app, four places it runs, and one Swift d
 
 The stores, the reducers, the repositories, the query DSL, the caching, the playback queue: written once, in Swift, and running on all four. What's written per platform is the UI, and only the UI. Since November, all three apps also talk to the Swift server, so a quirk in the Internet Archive's API is fixed in one place.
 
-I must say, when I started the showcase app in 2024, Swift on Android was a hobbyist toolchain and Swift in a browser tab was a curiosity. Today both are things I ship to my own phone and open in my own browser, from one codebase. And none of it would have happened without the modular, boring, over-architected foundation I was laughing at myself for in 2024.
-
-Is it worth it? For a personal project, absolutely. For a team, that's a longer conversation, and one I'll come back to.
+I must say, when I started the showcase app in 2024, I had no intention of taking Swift to Android or the browser. The project took its own course, shaped by what I was learning day to day, sometimes for work, sometimes out of curiosity.
 
 {{< screens src="images/archivepulse/duo-discovery.png" width="1200" alt="ArchivePulse's Discover feed on a foldable Android phone opened flat, with the mini player docked at the bottom" caption="A bonus I didn't plan for: the same Android build, unfolded." >}}
 
 ## What's coming in this series
 
-This post is the map. The next ones are the territory, one topic at a time, each a few minutes' read:
+This post is the high level journey. The next ones are the deep dives, one topic at a time, each a few minutes' read:
 
-- Why I put a Swift server in front of someone else's API, and what the move to Vercel involved
+- Why I put a Swift server in front of someone else's API
 - One Swift package shared by the server, the app, Android and the browser
-- Leaving TCA: the small UDF library I built instead, with strict concurrency
 - Skip, in depth: native mode, transpiled mode, and how the two fix Compose previews
-- The Gradle setup that lets hand-written Compose modules sit next to Skip's generated ones
-- My Swift `@Observable` never updated Compose, and logcat said nothing
 - Hunting ICU: how `App.wasm` went from 60 MB to 19 MB, and what did and didn't carry over to the APK
-- One playback service, three platforms: background audio, lock screens and a queue
 
 Each one gets linked here as it goes out, so this page doubles as the series index. The feed is [RSS](/index.xml), and I'll post each one wherever I happen to be sharing.
 
