@@ -26,3 +26,9 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .
 blockquote { margin: 1rem 0; padding-left: 1rem; border-left: 3px solid var(--rule); color: var(--muted); }
 .series { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid var(--rule); color: var(--muted); font-size: .95rem; }
 .site-footer { margin-top: 3rem; color: var(--muted); font-size: .85rem; }
+.screens { margin: 1.5rem 0; }
+.screens-row { display: flex; gap: .6rem; align-items: flex-start; justify-content: center; }
+.screens-row a { flex: 1 1 0; min-width: 0; }
+.screens-row img { display: block; width: 100%; border: 1px solid var(--rule); }
+figcaption { margin-top: .5rem; font-size: .9rem; color: var(--muted); text-align: center; }
+.mermaid { display: flex; justify-content: center; margin: 1.5rem 0; background: transparent; padding: 0; }
