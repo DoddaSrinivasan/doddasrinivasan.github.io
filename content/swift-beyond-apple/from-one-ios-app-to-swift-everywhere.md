@@ -118,6 +118,71 @@ Same builder, same models, same decoding. Fix a quirk in the DSL once and both s
 
 ## Android, without leaving Swift
 
+July 2026. At work, we started exploring Kotlin Multiplatform for sharing code with iOS. I couldn't hold my curiosity and started researching both KMP and Swift on Android. I must say this opened up a ton of learning: a deeper understanding of Swift, Kotlin and the JVM.
+
+Fun fact: generics on the JVM exist only at compile time and are erased, while Swift keeps them at runtime and looks conformances up through witness tables. (KMP vs Swift on Android goes beyond this post.)
+
+Coming back to ArchivePulse, the tool that makes it possible is [Skip](https://skip.tools). It compiles your Swift natively for Android and generates a Kotlin bridge, so Kotlin code can call your Swift types as if they were its own. It can also transpile Swift to Kotlin.
+
+The API package was the easy part. It already built for iOS and Linux, so Android was literally a few lines: a handful of `#if canImport(FoundationNetworking)` guards, and it compiled. Next comes the feature logic.
+
+It went feature by feature. Search first: ten days from the first commit to a Swift store answering a tap on an Android phone. Then the design system. Then Interests. By the second week of August the whole app was running on Android, with the flows and navigation. Item detail and the player followed in the autumn, as they were built.
+
+One decision I made early: the screens are pure Jetpack Compose, written by hand. Not generated from SwiftUI. The logic is Swift, shared with iOS; the UI is written twice, once per platform. It helped that by then I was leaning on agentic coding for the Compose side. The Swift had been mostly hand-built and personally reviewed up to that point, and Compose was where I let the agent do most of the typing.
+
+It was not all smooth. Two things worth mentioning:
+
+1. **Compose previews were broken.** Compose Previews were backed by SwiftCode and there is no way to start a Swift runtime inside a preview. Just like SwiftUI, Previews in Android Studio were a black box to me, and to many. My first solution was to duplicate the UI models in Kotlin, which isn't the worst, but not something I could settle for. After a day or two, the final solution I could settle for, was another level of modularization: the models in Skip's `transpiled` mode, so a preview can build them as plain Kotlin, and the rest of the business logic in `native` mode.
+2. **The Gradle setup.** Real work Android projects are structurred into small gradle modules, similar to modern SPM pacakges. However, Skip generates a Gradle project per Swift package or whole Application, but a build can only include one of them. So I needed an aggregator package, and the hand-written Compose modules sit beside it. Getting that right took a few evenings.
+
+Neither was a deal breaker for ArchivePulse. But the point was never another todo app; it was making Android development feel as close to native as possible.
+
+To close the Android part, this is what a feature package looks like today:
+
+{{< screens src="images/android/feature-package-layout.png" width="594" alt="The InterestsFeature package in Xcode: a droid folder and four source targets: InterestsFeature, InterestsFeatureDomain, InterestsFeatureUI and InterestsFeatureViewDataModels" caption="One feature package: four Swift targets, plus a droid folder for the hand-written Compose side." >}}
+
+Every feature follows the same shape. In pseudo `Package.swift`:
+
+```swift
+targets: [
+    // The feature's public face, what the app imports.
+    .target(name: "InterestsFeature", dependencies: ["InterestsFeatureUI"]),
+
+    // SwiftUI views, driving the Domain store. iOS only, never sees Android.
+    .target(name: "InterestsFeatureUI", dependencies: ["InterestsFeatureDomain"]),
+
+    // State, actions, reducer, repositories. Skip mode: native.
+    // Compiled Swift on Android, bridged so Kotlin can drive the store.
+    .target(name: "InterestsFeatureDomain", dependencies: ["InterestsFeatureViewDataModels", "ArchivePulseAPIClient"]),
+
+    // The plain data the views render. Skip mode: transpiled.
+    // Becomes real Kotlin, so a Compose preview can construct it without a Swift runtime.
+    .target(name: "InterestsFeatureViewDataModels"),
+]
+```
+
+The Skip mode isn't set in `Package.swift`. Each Skip target carries a `Skip/skip.yml`, and these two are the whole trick:
+
+```yaml
+# Sources/InterestsFeatureDomain/Skip/skip.yml
+skip:
+  mode: 'native'
+  bridging:
+    enabled: true
+    options: 'kotlincompat'
+```
+
+```yaml
+# Sources/InterestsFeatureViewDataModels/Skip/skip.yml
+skip:
+  mode: 'transpiled'
+  package: 'interests.feature.viewdata'
+  bridging:
+    enabled: true
+```
+
+And beside `Sources`, the `droid` folder holds the Android half: a `ui` module with the Compose screens, which talk to the bridged Domain store, and an `app` module that hosts the feature on its own for development. iOS gets `InterestsFeatureUI`, Android gets `droid/ui`, and both sit on the same Domain.
+
 ## And then the browser
 
 ## Where it stands today
