@@ -4,6 +4,7 @@
   <p class="meta">{{ .Date.Format "2 Jan 2006" }}{{ with .Params.kind }} · {{ . }}{{ end }} · {{ .ReadingTime }} min read</p>
   {{ with .Params.versions }}<p class="versions">True as of: {{ . }}</p>{{ end }}
   {{ .Content }}
+  {{ with .Params.tags }}<p class="tagline">{{ range . }}#{{ . }} {{ end }}</p>{{ end }}
   {{ with .CurrentSection }}
   <p class="series">Part of the series <a href="{{ .RelPermalink }}">{{ .Title }}</a>. {{ .Description }}</p>
   {{ end }}

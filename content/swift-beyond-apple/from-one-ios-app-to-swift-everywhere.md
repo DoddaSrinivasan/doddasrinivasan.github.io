@@ -1,10 +1,13 @@
 ---
 title: "From one iOS app to Swift everywhere: the short version"
-date: 2026-12-11
-draft: true
+date: 2026-12-12
+draft: false
 kind: "Journey"
 description: "One app, started as iOS-only, now runs its Swift on a server, on Android and in the browser. Here is how it got there."
 versions: ""
+images: ["/swift-beyond-apple/images/archivepulse/hero-three-platforms.png"]
+tags: ["Swift", "SwiftOnAndroid", "Skip", "SwiftWasm", "WebAssembly", "ServerSideSwift", "Vapor", "SwiftUI", "JetpackCompose", "CrossPlatform", "iOS", "Android"]
+keywords: ["Swift on Android", "Swift WebAssembly", "Skip Swift Android", "server-side Swift Vapor", "cross-platform Swift", "Swift beyond Apple", "share Swift code iOS Android web", "SwiftWasm", "Jetpack Compose Swift"]
 ---
 
 ## Meet ArchivePulse
@@ -14,6 +17,8 @@ ArchivePulse is a relatively complex app that I've been working on, on and off, 
 Oftentimes a todo app is just boring, and not complex enough to compare things like TCA, or Swift Observation vs ObservableObject.
 
 Thus ArchivePulse (previously iShowCase) was born. It's a mobile client for the [Internet Archive](https://archive.org)'s audio and video content. A simple onboarding lets you choose your interests, and those shape your discover feed. You can search, like items and play them, and a local database caches the feed and keeps your favorites.
+
+{{< screens src="images/archivepulse/hero-three-platforms.png" width="1600" alt="ArchivePulse's Discover feed on an iPhone, in a desktop browser and on an Android phone, side by side" caption="ArchivePulse today: the same Discover feed on iPhone, in the browser and on Android." >}}
 
 ## 2024: just an iOS app
 
@@ -126,14 +131,16 @@ Coming back to ArchivePulse, the tool that makes it possible is [Skip](https://s
 
 The API package was the easy part. It already built for iOS and Linux, so Android was literally a few lines: a handful of `#if canImport(FoundationNetworking)` guards, and it compiled. Next comes the feature logic.
 
+{{< screens src="images/archivepulse/android-discover.png, images/archivepulse/android-detail.png, images/archivepulse/android-player.png" alt="ArchivePulse on Android: the Discover feed, an item's detail page and the player, in Jetpack Compose" caption="ArchivePulse on Android: Discover, item detail and the player. Compose on the outside, Swift underneath." >}}
+
 It went feature by feature. Search first: ten days from the first commit to a Swift store answering a tap on an Android phone. Then the design system. Then Interests. By the second week of August the whole app was running on Android, with the flows and navigation. Item detail and the player followed in the autumn, as they were built.
 
 One decision I made early: the screens are pure Jetpack Compose, written by hand. Not generated from SwiftUI. The logic is Swift, shared with iOS; the UI is written twice, once per platform. It helped that by then I was leaning on agentic coding for the Compose side. The Swift had been mostly hand-built and personally reviewed up to that point, and Compose was where I let the agent do most of the typing.
 
 It was not all smooth. Two things worth mentioning:
 
-1. **Compose previews were broken.** Compose Previews were backed by SwiftCode and there is no way to start a Swift runtime inside a preview. Just like SwiftUI, Previews in Android Studio were a black box to me, and to many. My first solution was to duplicate the UI models in Kotlin, which isn't the worst, but not something I could settle for. After a day or two, the final solution I could settle for, was another level of modularization: the models in Skip's `transpiled` mode, so a preview can build them as plain Kotlin, and the rest of the business logic in `native` mode.
-2. **The Gradle setup.** Real work Android projects are structurred into small gradle modules, similar to modern SPM pacakges. However, Skip generates a Gradle project per Swift package or whole Application, but a build can only include one of them. So I needed an aggregator package, and the hand-written Compose modules sit beside it. Getting that right took a few evenings.
+1. **Compose previews were broken.** The Compose screens were backed by Swift code, and there is no way to start a Swift runtime inside a preview. Just like SwiftUI previews, Android Studio previews were a black box to me, and to many. My first solution was to duplicate the UI models in Kotlin, which isn't the worst, but not something I could settle for. After a day or two, the solution I could settle for was another level of modularization: the models in Skip's `transpiled` mode, so a preview can build them as plain Kotlin, and the rest of the business logic in `native` mode.
+2. **The Gradle setup.** Real-world Android projects are structured into small Gradle modules, much like modern SPM packages. Skip, however, generates one Gradle project per Swift package, or for the whole application, and a build can only include one of them. So I needed an aggregator package, with the hand-written Compose modules sitting beside it. Getting that right took a few evenings.
 
 Neither was a deal breaker for ArchivePulse. But the point was never another todo app; it was making Android development feel as close to native as possible.
 
@@ -185,9 +192,66 @@ And beside `Sources`, the `droid` folder holds the Android half: a `ui` module w
 
 ## And then the browser
 
+September 2026. iOS and Android were sharing one Swift domain, so I asked myself: why not the browser? Swift compiles to WebAssembly, so in theory the same stores could run in a tab. I had to find out.
+
+The port went surprisingly fast. Search first, then Interests, then the flows. Three days in, I had a single `App.wasm` with the whole domain inside. For the UI I kept the same rule as Android: hand-written for the platform, this time in React, with a thin bridge that exposes the Swift stores to JavaScript. So the screens are web code, and everything underneath is the same Swift that runs on the phone.
+
+{{< screens src="images/archivepulse/web-discover.png, images/archivepulse/web-detail.png" width="700" alt="ArchivePulse in a desktop browser: the Discover feed and an item's detail page" caption="The web app: Discover and item detail, rendered by React on top of the same Swift stores." >}}
+
+It felt too good to be true, and it was. Web via Wasm felt like the boss stage.
+
+**No `URLSession`.** For almost two years the request builder had returned a `URLRequest`. WebAssembly has no `FoundationNetworking`, so it has no `URLRequest` at all.
+
+The fix: the API package's builder now returns a plain `ArchiveHTTPRequest` struct with a URL, method, headers and body, and a small `HTTPTransport` protocol sends it: `URLSession` on Apple and Android, the browser's `fetch` on the web.
+
+```swift
+public protocol HTTPTransport: Sendable {
+    func send(_ request: ArchiveHTTPRequest) async throws -> HTTPResponse
+}
+```
+
+**The binary was 60 MB.** This is the one I learned the most from. The first `App.wasm` weighed 60 MB. After days of debugging, the culprit was ICU, the 40 MB Unicode data archive that Foundation drags in for anything locale-aware. I must admit, that one puzzled me: nothing in the domain does locale work. So I went hunting for what pulled it in, and I found more than I expected:
+
+- `CGFloat` in the design tokens. Not in `FoundationEssentials`, so it pulls the whole of Foundation.
+- `CharacterSet`, used to trim whitespace in the search store. Replaced with the stdlib.
+- `.formatted()` for relative dates in the feed. Now injected: Foundation on Apple and Android, `Intl.RelativeTimeFormat` on the web.
+- The `Bundle.module` accessor that SwiftPM generates for any target with resources. This one was the biggest, and the hardest to see.
+
+Each fix on its own was small. Together they brought `App.wasm` from 60 MB down to 19 MB. And to make sure it stays that way, CI now greps the binary for `icudt` and fails if it finds it.
+
+**Then I wondered: what about Android?** I checked the release APK. 434 MB. With the Wasm hunt still fresh, I went looking for ICU there too, and found it: 44 MB of it. But here the same trick doesn't work. WebAssembly links statically, so whatever isn't used drops out. Android loads shared libraries whole, and Skip's own runtime needs Foundation, so ICU is an unavoidable fixed cost there. What I did take over from the Wasm work was the approach: measure what's actually in the binary instead of guessing. That turned up the real wins: R8, shipping one ABI instead of three, and stripping debug symbols from every `.so`. The APK went from 434 MB to 98.6 MB.
+
 ## Where it stands today
 
-In November 2026 I flipped the flag. By then the app ran on three platforms, and every one of them was repeating the same workarounds for the Internet Archive's quirks. So the server became a proper proxy: trusted collections only, responses cached on a CDN for a day, CORS so the browser could use it too. iOS, Android and the web now all go through it, and a broken decoding is fixed in one place without shipping anything.
+Two years in, this is the picture. One app, four places it runs, and one Swift domain underneath all of them:
+
+| | Shared Swift | Written for the platform |
+|---|---|---|
+| **iOS** | Domain, API client, playback | SwiftUI |
+| **Android** | Domain, API client, playback, compiled natively through Skip | Jetpack Compose |
+| **Web** | Domain, API client, playback, as `App.wasm` | React |
+| **Server** | The same API package | Vapor routes and middleware |
+
+The stores, the reducers, the repositories, the query DSL, the caching, the playback queue: written once, in Swift, and running on all four. What's written per platform is the UI, and only the UI. Since November, all three apps also talk to the Swift server, so a quirk in the Internet Archive's API is fixed in one place.
+
+I must say, when I started the showcase app in 2024, Swift on Android was a hobbyist toolchain and Swift in a browser tab was a curiosity. Today both are things I ship to my own phone and open in my own browser, from one codebase. And none of it would have happened without the modular, boring, over-architected foundation I was laughing at myself for in 2024.
+
+Is it worth it? For a personal project, absolutely. For a team, that's a longer conversation, and one I'll come back to.
+
+{{< screens src="images/archivepulse/duo-discovery.png" width="1200" alt="ArchivePulse's Discover feed on a foldable Android phone opened flat, with the mini player docked at the bottom" caption="A bonus I didn't plan for: the same Android build, unfolded." >}}
 
 ## What's coming in this series
+
+This post is the map. The next ones are the territory, one topic at a time, each a few minutes' read:
+
+- Why I put a Swift server in front of someone else's API, and what the move to Vercel involved
+- One Swift package shared by the server, the app, Android and the browser
+- Leaving TCA: the small UDF library I built instead, with strict concurrency
+- Skip, in depth: native mode, transpiled mode, and how the two fix Compose previews
+- The Gradle setup that lets hand-written Compose modules sit next to Skip's generated ones
+- My Swift `@Observable` never updated Compose, and logcat said nothing
+- Hunting ICU: how `App.wasm` went from 60 MB to 19 MB, and what did and didn't carry over to the APK
+- One playback service, three platforms: background audio, lock screens and a queue
+
+Each one gets linked here as it goes out, so this page doubles as the series index. The feed is [RSS](/index.xml), and I'll post each one wherever I happen to be sharing.
 

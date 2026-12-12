@@ -32,3 +32,6 @@ blockquote { margin: 1rem 0; padding-left: 1rem; border-left: 3px solid var(--ru
 .screens-row img { display: block; width: 100%; border: 1px solid var(--rule); }
 figcaption { margin-top: .5rem; font-size: .9rem; color: var(--muted); text-align: center; }
 .mermaid { display: flex; justify-content: center; margin: 1.5rem 0; background: transparent; padding: 0; }
+table { border-collapse: collapse; width: 100%; margin: 1.5rem 0; font-size: .95rem; }
+th, td { text-align: left; vertical-align: top; padding: .5rem .6rem; border-bottom: 1px solid var(--rule); }
+th { color: var(--muted); font-weight: 600; }
