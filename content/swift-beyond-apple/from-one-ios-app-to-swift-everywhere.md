@@ -10,9 +10,13 @@ tags: ["Swift", "SwiftOnAndroid", "Skip", "SwiftWasm", "WebAssembly", "ServerSid
 keywords: ["Swift on Android", "Swift WebAssembly", "Skip Swift Android", "server-side Swift Vapor", "cross-platform Swift", "Swift beyond Apple", "share Swift code iOS Android web", "SwiftWasm", "Jetpack Compose Swift"]
 ---
 
+What started as an iOS side project in 2024 ended up somewhere I hadn't planned: one Swift codebase behind an iOS app, a native Android app, a web app, and the server all three talk to.
+
+I didn't set out to prove that Swift runs everywhere. I was curious how far I could take a language I'd spent most of my career using for Apple platforms, and the project kept answering. This is the short version of that story. The details, the decisions and the war stories come in the posts that follow.
+
 ## Meet ArchivePulse
 
-ArchivePulse is a relatively complex app that I've been working on, on and off, since 2024. I started it with two intentions: a playground to explore Apple platforms beyond iOS, and a near-real-world app to evaluate new technologies and frameworks.
+ArchivePulse is the app in question, a relatively complex one that I've been working on, on and off, since 2024. I started it with two intentions: a playground to explore Apple platforms beyond iOS, and a near-real-world app to evaluate new technologies and frameworks.
 
 Oftentimes a todo app is just boring, and not complex enough to compare things like TCA, or Swift Observation vs ObservableObject.
 
@@ -127,7 +131,10 @@ July 2026. At work, we started exploring Kotlin Multiplatform for sharing code w
 
 Fun fact: generics on the JVM exist only at compile time and are erased, while Swift keeps them at runtime and looks conformances up through witness tables. (KMP vs Swift on Android goes beyond this post.)
 
-Coming back to ArchivePulse, the tool that makes it possible is [Skip](https://skip.tools). It compiles your Swift natively for Android and generates a Kotlin bridge, so Kotlin code can call your Swift types as if they were its own. It can also transpile Swift to Kotlin.
+Coming back to ArchivePulse, the tool that makes it possible is [Skip](https://skip.tools). It has two modes, and the difference matters for the rest of this section:
+
+- **Native:** your Swift is compiled for Android as it is, and Skip generates a Kotlin bridge, so Kotlin code can call your Swift types as if they were its own.
+- **Transpiled:** your Swift is translated into Kotlin source, which then builds like any other Kotlin.
 
 The API package was the easy part. It already built for iOS and Linux, so Android was literally a few lines: a handful of `#if canImport(FoundationNetworking)` guards, and it compiled. Next comes the feature logic.
 
@@ -135,11 +142,11 @@ The API package was the easy part. It already built for iOS and Linux, so Androi
 
 It went feature by feature. Search first: ten days from the first commit to a Swift store answering a tap on an Android phone. Then the design system. Then Interests. By the second week of August the whole app was running on Android, with the flows and navigation. Item detail and the player followed in the autumn, as they were built.
 
-One decision I made early: the screens are pure Jetpack Compose, written by hand. Not generated from SwiftUI. The logic is Swift, shared with iOS; the UI is written twice, once per platform. It helped that by then I was leaning on agentic coding for the Compose side. The Swift had been mostly hand-built and personally reviewed up to that point, and Compose was where I let the agent do most of the typing.
+One decision I made early: the screens are pure Jetpack Compose, written by hand. Not generated from SwiftUI. The logic is Swift, shared with iOS; the UI is written twice, once per platform. So this is not a write-once-run-anywhere UI story. The whole point was to run the actual shared logic on Android, and keep the Android screens honest. It helped that by then I was leaning on agentic coding for the Compose side. The Swift had been mostly hand-built and personally reviewed up to that point, and Compose was where I let the agent do most of the typing.
 
 It was not all smooth. Two things worth mentioning:
 
-1. **Compose previews were broken.** The Compose screens were backed by Swift code, and there is no way to start a Swift runtime inside a preview. Just like SwiftUI previews, Android Studio previews were a black box to me, and to many. My first solution was to duplicate the UI models in Kotlin, which isn't the worst, but not something I could settle for. After a day or two, the solution I could settle for was another level of modularization: the models in Skip's `transpiled` mode, so a preview can build them as plain Kotlin, and the rest of the business logic in `native` mode.
+1. **Compose previews were broken.** The Compose screens were backed by Swift code, and there is no way to start a Swift runtime inside a preview. Just like SwiftUI previews, Android Studio previews were a black box to me, and to many. My first solution was to duplicate the UI models in Kotlin, which isn't the worst, but not something I could settle for. After a day or two, the solution I could settle for was another level of modularization. The view data models, the plain structs the screens render, go in Skip's `transpiled` mode, so a preview can build them as ordinary Kotlin. The domain stays in `native` mode, because I wanted Android to run the real shared logic, not a Kotlin copy of it that I'd have to keep in sync. That split is the single most useful decision in the Android port, and the rest of the package layout follows from it.
 2. **The Gradle setup.** Real-world Android projects are structured into small Gradle modules, much like modern SPM packages. Skip, however, generates one Gradle project per Swift package, or for the whole application, and a build can only include one of them. So I needed an aggregator package, with the hand-written Compose modules sitting beside it. Getting that right took a few evenings.
 
 Neither was a deal breaker for ArchivePulse. But the point was never another todo app; it was making Android development feel as close to native as possible.
@@ -210,14 +217,28 @@ public protocol HTTPTransport: Sendable {
 }
 ```
 
-**The binary was 60 MB.** This is the one I learned the most from. The first `App.wasm` weighed 60 MB. After days of debugging, the culprit was ICU, the 40 MB Unicode data archive that Foundation drags in for anything locale-aware. I must admit, that one puzzled me: nothing in the domain does locale work. So I went hunting for what pulled it in, and I found more than I expected:
+**The binary was 60 MB.** This is the one I learned the most from, so let me walk through it the way it happened.
 
-- `CGFloat` in the design tokens. Not in `FoundationEssentials`, so it pulls the whole of Foundation.
+The first `App.wasm` weighed 60 MB. For a domain layer with no UI in it, that made no sense. After days of digging, the culprit turned out to be ICU, the Unicode library Foundation relies on for anything locale-aware: calendars, date and number formatting, text comparison. On the web it ships as a 40 MB data archive, baked into the binary.
+
+I must admit, that puzzled me: nothing in the domain does locale work. The real lesson came next. On wasm, Foundation is split in two. `FoundationEssentials` is the lean core (`URL`, `Date`, `Data`, `JSONDecoder`) and needs no ICU. Anything that reaches past it into the full `Foundation` drags ICU along, and some of those reaches look completely harmless:
+
+- `CGFloat` in the design tokens. Not in `FoundationEssentials`, so it pulls in the whole of Foundation.
 - `CharacterSet`, used to trim whitespace in the search store. Replaced with the stdlib.
 - `.formatted()` for relative dates in the feed. Now injected: Foundation on Apple and Android, `Intl.RelativeTimeFormat` on the web.
 - The `Bundle.module` accessor that SwiftPM generates for any target with resources. This one was the biggest, and the hardest to see.
 
-Each fix on its own was small. Together they brought `App.wasm` from 60 MB down to 19 MB. And to make sure it stays that way, CI now greps the binary for `icudt` and fails if it finds it.
+```mermaid
+flowchart LR
+  A["CGFloat<br/><small>design tokens</small>"] --> F
+  B["CharacterSet<br/><small>trimming whitespace</small>"] --> F
+  C[".formatted()<br/><small>relative dates</small>"] --> F
+  D["Bundle.module<br/><small>any target with resources</small>"] --> F
+  F["Foundation<br/><small>the full module</small>"] --> I[("ICU data<br/><small>40 MB</small>")]
+  E["FoundationEssentials<br/><small>URL · Date · Data · JSONDecoder</small>"]
+```
+
+Each fix on its own was small: swap a type, inject a formatter, keep resource-carrying targets out of the wasm build. Together they brought `App.wasm` from 60 MB down to 19 MB. And to make sure it stays that way, CI now greps the binary for `icudt` and fails if it finds it.
 
 **Then I wondered: what about Android?** I checked the release APK. 434 MB. With the Wasm hunt still fresh, I went looking for ICU there too, and found it: 44 MB of it. But here the same trick doesn't work. WebAssembly links statically, so whatever isn't used drops out. Android loads shared libraries whole, and Skip's own runtime needs Foundation, so ICU is an unavoidable fixed cost there. What I did take over from the Wasm work was the approach: measure what's actually in the binary instead of guessing. That turned up the real wins: R8, shipping one ABI instead of three, and stripping debug symbols from every `.so`. The APK went from 434 MB to 98.6 MB.
 
@@ -232,9 +253,28 @@ Two years in, this is the picture. One app, four places it runs, and one Swift d
 | **Web** | Domain, API client, playback, as `App.wasm` | React |
 | **Server** | The same API package | Vapor routes and middleware |
 
-The stores, the reducers, the repositories, the query DSL, the caching, the playback queue: written once, in Swift, and running on all four. What's written per platform is the UI, and only the UI. Since November, all three apps also talk to the Swift server, so a quirk in the Internet Archive's API is fixed in one place.
+To be precise about where the line sits, because it's easy to read this as another write-once-run-everywhere UI story, and it isn't.
+
+Shared, in Swift:
+
+- The domain models and business logic.
+- The stores, reducers and state.
+- The repositories and caching.
+- The networking abstractions and query builders.
+- The playback queue and its orchestration.
+
+Written for each platform:
+
+- The UI: SwiftUI, Jetpack Compose, React.
+- The HTTP transport underneath the shared client: `URLSession` on Apple and Android, `fetch` on the web.
+- The media players and the platform hooks around them: lock screen, notifications, the browser's media session.
+- Navigation, lifecycle and presentation.
+
+Since November, all three apps also talk to the Swift server, so a quirk in the Internet Archive's API is fixed in one place.
 
 I must say, when I started the showcase app in 2024, I had no intention of taking Swift to Android or the browser. The project took its own course, shaped by what I was learning day to day, sometimes for work, sometimes out of curiosity.
+
+Looking back, the interesting part wasn't getting Swift to compile for another platform. Skip and the wasm toolchain did that for me. It was finding out how much of an app can stay genuinely platform-independent without the native experience paying for it. The UI is still native on each platform. The engineering underneath doesn't have to be.
 
 {{< screens src="images/archivepulse/duo-discovery.png" width="1200" alt="ArchivePulse's Discover feed on a foldable Android phone opened flat, with the mini player docked at the bottom" caption="A bonus I didn't plan for: the same Android build, unfolded." >}}
 
