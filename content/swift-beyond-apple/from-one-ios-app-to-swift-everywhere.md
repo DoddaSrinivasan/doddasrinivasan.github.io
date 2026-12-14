@@ -49,7 +49,7 @@ And for the networking, I decided to introduce a server exposing an API.
 
 Truth be told, the server was the first piece of the new app I wrote. I had written backend APIs before, in Spring Boot, for work. So the obvious move was to do that again. Instead, I decided to give server-side Swift a try. Not because it was the natural choice, but because I was curious how it would hold up.
 
-In December 2024 I started a [Vapor](https://vapor.codes) app in front of the Internet Archive API, mapping its query language into something the app could call, running in Docker from the first week. I must admit, I was surprised how little there was to learn. Routes, controllers, middleware, a client to call upstream: if you've done Spring Boot, the shape is familiar. And the rest was just Swift. `Codable` models, `async`/`await`, the same types I'd write in the app. Thanks to the app already being modularized, for the most part it was moving code into a different package and updating imports. The whole thing was up and answering search queries the same weekend.
+In December 2024 I started a [Vapor](https://vapor.codes) app in front of the Internet Archive API, mapping its query language into something the app could call, running in Docker from the first week. Honestly, I was surprised how little there was to learn. Routes, controllers, middleware, a client to call upstream: if you've done Spring Boot, the shape is familiar. And the rest was just Swift. `Codable` models, `async`/`await`, the same types I'd write in the app. Thanks to the app already being modularized, for the most part it was moving code into a different package and updating imports. The whole thing was up and answering search queries the same weekend.
 
 From day one, the app and the server shared the same models and query logic. So the app could talk to the Internet Archive directly, or go through the server, by flipping a flag. For a long time the flag stayed on direct, and the server sat there as a fallback.
 
@@ -129,7 +129,7 @@ Same builder, same models, same decoding. Fix a quirk in the DSL once and both s
 
 July 2026. At work, we started exploring Kotlin Multiplatform for sharing code with iOS. I couldn't hold my curiosity and started researching both KMP and Swift on Android. I must say this opened up a ton of learning: a deeper understanding of Swift, Kotlin and the JVM.
 
-Fun fact: generics on the JVM exist only at compile time and are erased, while Swift keeps them at runtime and looks conformances up through witness tables. (KMP vs Swift on Android goes beyond this post.)
+Fun fact: on the JVM, generic type parameters are erased at compile time, so a `List<String>` is just a `List` at runtime. Swift keeps generic metadata at runtime and resolves protocol conformances through witness tables. Different answers to the same problem, with real consequences for how the two sides can talk. (KMP vs Swift on Android goes beyond this post.)
 
 Coming back to ArchivePulse, the tool that makes it possible is [Skip](https://skip.tools). It has two modes, and the difference matters for the rest of this section:
 
@@ -207,7 +207,7 @@ The port went surprisingly fast. Search first, then Interests, then the flows. T
 
 It felt too good to be true, and it was. Web via Wasm felt like the boss stage.
 
-**No `URLSession`.** For almost two years the request builder had returned a `URLRequest`. WebAssembly has no `FoundationNetworking`, so it has no `URLRequest` at all.
+**No `URLSession`.** For almost two years the request builder had returned a `URLRequest`. The Swift wasm SDK I used ships `FoundationEssentials` but not `FoundationNetworking`, so in that build there is no `URLRequest` and no `URLSession`. That's a property of the toolchain and the WASI target, not of WebAssembly itself, but it was my reality.
 
 The fix: the API package's builder now returns a plain `ArchiveHTTPRequest` struct with a URL, method, headers and body, and a small `HTTPTransport` protocol sends it: `URLSession` on Apple and Android, the browser's `fetch` on the web.
 
@@ -221,12 +221,12 @@ public protocol HTTPTransport: Sendable {
 
 The first `App.wasm` weighed 60 MB. For a domain layer with no UI in it, that made no sense. After days of digging, the culprit turned out to be ICU, the Unicode library Foundation relies on for anything locale-aware: calendars, date and number formatting, text comparison. On the web it ships as a 40 MB data archive, baked into the binary.
 
-I must admit, that puzzled me: nothing in the domain does locale work. The real lesson came next. On wasm, Foundation is split in two. `FoundationEssentials` is the lean core (`URL`, `Date`, `Data`, `JSONDecoder`) and needs no ICU. Anything that reaches past it into the full `Foundation` drags ICU along, and some of those reaches look completely harmless:
+That puzzled me: nothing in the domain does locale work. The real lesson came next. In the wasm SDK I used, Foundation is split in two. `FoundationEssentials` is the lean core (`URL`, `Date`, `Data`, `JSONDecoder`) and needs no ICU. Anything that reaches past it into the full `Foundation` drags ICU along, and some of those reaches look completely harmless. These are the ones I found in my build, with that SDK:
 
-- `CGFloat` in the design tokens. Not in `FoundationEssentials`, so it pulls in the whole of Foundation.
+- `CGFloat` in the design tokens. It isn't part of `FoundationEssentials` there, so a module of spacing values pulled in the whole of Foundation.
 - `CharacterSet`, used to trim whitespace in the search store. Replaced with the stdlib.
 - `.formatted()` for relative dates in the feed. Now injected: Foundation on Apple and Android, `Intl.RelativeTimeFormat` on the web.
-- The `Bundle.module` accessor that SwiftPM generates for any target with resources. This one was the biggest, and the hardest to see.
+- The `Bundle.module` accessor that SwiftPM generates for a target with resources. The generated code imports Foundation's `Bundle`, and in this SDK that brings CoreFoundation and ICU with it. In my build it came from a resources-carrying design tokens target, and from a build plugin that was still running on the wasm build. This one was the biggest, and the hardest to see.
 
 ```mermaid
 flowchart LR
@@ -240,7 +240,7 @@ flowchart LR
 
 Each fix on its own was small: swap a type, inject a formatter, keep resource-carrying targets out of the wasm build. Together they brought `App.wasm` from 60 MB down to 19 MB. And to make sure it stays that way, CI now greps the binary for `icudt` and fails if it finds it.
 
-**Then I wondered: what about Android?** I checked the release APK. 434 MB. With the Wasm hunt still fresh, I went looking for ICU there too, and found it: 44 MB of it. But here the same trick doesn't work. WebAssembly links statically, so whatever isn't used drops out. Android loads shared libraries whole, and Skip's own runtime needs Foundation, so ICU is an unavoidable fixed cost there. What I did take over from the Wasm work was the approach: measure what's actually in the binary instead of guessing. That turned up the real wins: R8, shipping one ABI instead of three, and stripping debug symbols from every `.so`. The APK went from 434 MB to 98.6 MB.
+**Then I wondered: what about Android?** I checked the release APK. 434 MB. That was a universal build, all three ABIs, with debug symbols still in every `.so`. With the Wasm hunt still fresh, I went looking for ICU there too, and found it: 44 MB of it. But here the same trick doesn't work. WebAssembly links statically, so whatever isn't used drops out. Android loads shared libraries whole, and Skip's own runtime needs Foundation, so ICU is an unavoidable fixed cost there. What I did take over from the Wasm work was the approach: measure what's actually in the binary instead of guessing. That turned up the real wins: R8, shipping one ABI instead of three, and stripping debug symbols from every `.so`. The APK went from 434 MB to 98.6 MB: still a release build, now arm64 only, minified and stripped.
 
 ## Where it stands today
 
@@ -248,9 +248,9 @@ Two years in, this is the picture. One app, four places it runs, and one Swift d
 
 | | Shared Swift | Written for the platform |
 |---|---|---|
-| **iOS** | Domain, API client, playback | SwiftUI |
-| **Android** | Domain, API client, playback, compiled natively through Skip | Jetpack Compose |
-| **Web** | Domain, API client, playback, as `App.wasm` | React |
+| **iOS** | Domain, API client, playback orchestration | SwiftUI, AVPlayer |
+| **Android** | Domain, API client, playback orchestration, compiled natively through Skip | Jetpack Compose, the Android media player |
+| **Web** | Domain, API client, playback orchestration, as `App.wasm` | React, the browser's media APIs |
 | **Server** | The same API package | Vapor routes and middleware |
 
 To be precise about where the line sits, because it's easy to read this as another write-once-run-everywhere UI story, and it isn't.
@@ -261,13 +261,13 @@ Shared, in Swift:
 - The stores, reducers and state.
 - The repositories and caching.
 - The networking abstractions and query builders.
-- The playback queue and its orchestration.
+- Playback state, the queue and its orchestration. Not the player itself.
 
 Written for each platform:
 
 - The UI: SwiftUI, Jetpack Compose, React.
 - The HTTP transport underneath the shared client: `URLSession` on Apple and Android, `fetch` on the web.
-- The media players and the platform hooks around them: lock screen, notifications, the browser's media session.
+- The media players (AVPlayer, the Android media player, the browser's media APIs) and the platform hooks around them: lock screen, notifications, the browser's media session.
 - Navigation, lifecycle and presentation.
 
 Since November, all three apps also talk to the Swift server, so a quirk in the Internet Archive's API is fixed in one place.
