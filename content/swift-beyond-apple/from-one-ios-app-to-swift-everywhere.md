@@ -1,5 +1,5 @@
 ---
-title: "From one iOS app to Swift everywhere: the short version"
+title: "From one iOS app to Swift everywhere: the journey so far"
 date: 2026-12-12
 draft: false
 kind: "Journey"
@@ -12,7 +12,7 @@ keywords: ["Swift on Android", "Swift WebAssembly", "Skip Swift Android", "serve
 
 What started as an iOS side project in 2024 ended up somewhere I hadn't planned: one Swift codebase behind an iOS app, a native Android app, a web app, and the server all three talk to.
 
-I didn't set out to prove that Swift runs everywhere. I was curious how far I could take a language I'd spent most of my career using for Apple platforms, and the project kept answering. This is the short version of that story. The details, the decisions and the war stories come in the posts that follow.
+I didn't set out to prove that Swift runs everywhere. I was curious how far I could take a language I'd spent most of my career using for Apple platforms, and the project kept answering. This post is the whole journey in one piece. The details, the decisions and the war stories come in the posts that follow.
 
 ## Meet ArchivePulse
 
@@ -101,7 +101,7 @@ indirect enum Clause {
 }
 ```
 
-On top of that sit request builders. And here is the payoff: the server's route and the app's client are the same five lines.
+On top of that sit request builders. And here is the payoff: the server's route and the app's client use the same builder, and the request-building lines are identical. Only the input decoding and the transport differ.
 
 ```swift
 // On the server (Vapor)
@@ -127,7 +127,7 @@ Same builder, same models, same decoding. Fix a quirk in the DSL once and both s
 
 ## Android, without leaving Swift
 
-July 2026. At work, we started exploring Kotlin Multiplatform for sharing code with iOS. I couldn't hold my curiosity and started researching both KMP and Swift on Android. I must say this opened up a ton of learning: a deeper understanding of Swift, Kotlin and the JVM.
+July 2026. At work, we started exploring Kotlin Multiplatform for sharing code with iOS. I couldn't hold my curiosity and started researching both KMP and Swift on Android. I must say this opened up a lot of learning: a deeper understanding of Swift, Kotlin and the JVM.
 
 Fun fact: on the JVM, generic type parameters are erased at compile time, so a `List<String>` is just a `List` at runtime. Swift keeps generic metadata at runtime and resolves protocol conformances through witness tables. Different answers to the same problem, with real consequences for how the two sides can talk. (KMP vs Swift on Android goes beyond this post.)
 
@@ -249,8 +249,8 @@ Two years in, this is the picture. One app, four places it runs, and one Swift d
 | | Shared Swift | Written for the platform |
 |---|---|---|
 | **iOS** | Domain, API client, playback orchestration | SwiftUI, AVPlayer |
-| **Android** | Domain, API client, playback orchestration, compiled natively through Skip | Jetpack Compose, the Android media player |
-| **Web** | Domain, API client, playback orchestration, as `App.wasm` | React, the browser's media APIs |
+| **Android** | Domain, API client, playback orchestration, compiled natively through Skip | Jetpack Compose, ExoPlayer |
+| **Web** | Domain, API client, playback orchestration, as `App.wasm` | React, an `<audio>` element |
 | **Server** | The same API package | Vapor routes and middleware |
 
 To be precise about where the line sits, because it's easy to read this as another write-once-run-everywhere UI story, and it isn't.
@@ -267,7 +267,7 @@ Written for each platform:
 
 - The UI: SwiftUI, Jetpack Compose, React.
 - The HTTP transport underneath the shared client: `URLSession` on Apple and Android, `fetch` on the web.
-- The media players (AVPlayer, the Android media player, the browser's media APIs) and the platform hooks around them: lock screen, notifications, the browser's media session.
+- The media players (AVPlayer, ExoPlayer, an `<audio>` element) and the platform hooks around them: lock screen, notifications, the browser's media session.
 - Navigation, lifecycle and presentation.
 
 Since November, all three apps also talk to the Swift server, so a quirk in the Internet Archive's API is fixed in one place.
@@ -280,7 +280,7 @@ Looking back, the interesting part wasn't getting Swift to compile for another p
 
 ## What's coming in this series
 
-This post is the high level journey. The next ones are the deep dives, one topic at a time, each a few minutes' read:
+This post is the high-level journey. The next ones are the deep dives, one topic at a time, each a few minutes' read:
 
 - Why I put a Swift server in front of someone else's API
 - One Swift package shared by the server, the app, Android and the browser
