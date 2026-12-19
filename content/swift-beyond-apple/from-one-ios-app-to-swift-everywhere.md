@@ -1,5 +1,5 @@
 ---
-title: "From one iOS app to Swift everywhere: the journey so far"
+title: "Swift beyond Apple: The journey so far"
 date: 2026-12-12
 draft: false
 kind: "Journey"
