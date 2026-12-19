@@ -59,21 +59,7 @@ It used to run as a Docker image on Render. Recently I moved it to Vercel, which
 
 Everything that knows how to talk to the Internet Archive lives in one Swift package with three products:
 
-```mermaid
-flowchart LR
-  subgraph pkg["ArchivePulseAPI, one Swift package"]
-    direction TB
-    Server["ArchivePulseServer<br/><small>Vapor executable</small>"]
-    Client["ArchivePulseAPIClient<br/><small>library</small>"]
-    DSL["InternetArchiveDSL<br/><small>models · query clauses · request builders</small>"]
-    Server --> DSL
-    Client --> DSL
-  end
-  App["App"] --> Client
-  Client -. "flag: direct" .-> IA[("archive.org")]
-  Client -. "flag: proxy" .-> Server
-  Server --> IA
-```
+{{< package label="The app uses ArchivePulseAPIClient, which reaches archive.org directly or through ArchivePulseServer depending on a flag; the client and the server both build on InternetArchiveDSL, all in one Swift package" name="ArchivePulseAPI, one Swift package" app="App" client="ArchivePulseAPIClient" client-sub="library" server="ArchivePulseServer" server-sub="Vapor executable" dsl="InternetArchiveDSL" dsl-sub="models · query clauses · request builders" remote="archive.org" direct="flag: direct" proxy="flag: proxy" >}}
 
 ```swift
 // Package.swift, trimmed
@@ -228,15 +214,12 @@ That puzzled me: nothing in the domain does locale work. The real lesson came ne
 - `.formatted()` for relative dates in the feed. Now injected: Foundation on Apple and Android, `Intl.RelativeTimeFormat` on the web.
 - The `Bundle.module` accessor that SwiftPM generates for a target with resources. The generated code imports Foundation's `Bundle`, and in this SDK that brings CoreFoundation and ICU with it. In my build it came from a resources-carrying design tokens target, and from a build plugin that was still running on the wasm build. This one was the biggest, and the hardest to see.
 
-```mermaid
-flowchart LR
-  A["CGFloat<br/><small>design tokens</small>"] --> F
-  B["CharacterSet<br/><small>trimming whitespace</small>"] --> F
-  C[".formatted()<br/><small>relative dates</small>"] --> F
-  D["Bundle.module<br/><small>any target with resources</small>"] --> F
-  F["Foundation<br/><small>the full module</small>"] --> I[("ICU data<br/><small>40 MB</small>")]
-  E["FoundationEssentials<br/><small>URL · Date · Data · JSONDecoder</small>"]
-```
+{{< funnel label="CGFloat, CharacterSet, .formatted() and Bundle.module each pull in the full Foundation module, which brings 40 MB of ICU data; FoundationEssentials stands apart and does not" into="Foundation" into-sub="the full module" cost="ICU data" cost-sub="40 MB" apart="FoundationEssentials" apart-sub="URL · Date · Data · JSONDecoder" >}}
+CGFloat | design tokens
+CharacterSet | trimming whitespace
+.formatted() | relative dates
+Bundle.module | any target with resources
+{{< /funnel >}}
 
 Each fix on its own was small: swap a type, inject a formatter, keep resource-carrying targets out of the wasm build. Together they brought `App.wasm` from 60 MB down to 19 MB. And to make sure it stays that way, CI now greps the binary for `icudt` and fails if it finds it.
 

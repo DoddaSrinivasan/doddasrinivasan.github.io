@@ -1,0 +1,25 @@
+{{- $items := slice -}}
+{{- range split (trim .Inner "\n ") "\n" -}}
+  {{- with trim . " " -}}
+    {{- $parts := split . " | " -}}
+    {{- $items = $items | append (dict "name" (index $parts 0) "sub" (cond (gt (len $parts) 1) (index $parts (sub (len $parts) 1)) "")) -}}
+  {{- end -}}
+{{- end -}}
+<figure class="dg funnel" role="group"{{ with .Get "label" }} aria-label="{{ . }}"{{ end }} style="--count: {{ len $items }}">
+  <div class="dg-frame">
+    <div class="funnel-in">
+      {{- range $items }}
+      <div class="dg-box funnel-item"><code>{{ .name }}</code>{{ with .sub }}<span>{{ . }}</span>{{ end }}</div>
+      {{- end }}
+    </div>
+    <div class="funnel-bus" aria-hidden="true"></div>
+    <span class="dg-arrow dg-down funnel-merge" aria-hidden="true"></span>
+    <div class="dg-box funnel-into"><strong>{{ .Get "into" }}</strong>{{ with .Get "into-sub" }}<span>{{ . | markdownify }}</span>{{ end }}</div>
+    <span class="dg-arrow dg-down funnel-drag" aria-hidden="true"></span>
+    <div class="dg-box funnel-cost"><strong>{{ .Get "cost" }}</strong>{{ with .Get "cost-sub" }}<span>{{ . | markdownify }}</span>{{ end }}</div>
+    {{- with .Get "apart" }}
+    <div class="funnel-aside"><div class="dg-box funnel-apart"><strong>{{ . }}</strong>{{ with $.Get "apart-sub" }}<span>{{ . | markdownify }}</span>{{ end }}</div></div>
+    {{- end }}
+  </div>
+  {{- with .Get "caption" }}<figcaption>{{ . | markdownify }}</figcaption>{{ end }}
+</figure>

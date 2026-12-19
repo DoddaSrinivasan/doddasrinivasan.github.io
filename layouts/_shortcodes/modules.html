@@ -1,0 +1,25 @@
+{{- $p := dict -}}
+{{- range slice "package" "target" "target-ui" "domain" "demo" "ui" "module" -}}
+  {{- $p = merge $p (dict . (replaceRE "([a-z])([A-Z])" "$1<wbr>$2" ($.Get . | htmlEscape) | safeHTML)) -}}
+{{- end -}}
+<figure class="dg mods" role="group"{{ with .Get "label" }} aria-label="{{ . }}"{{ end }}>
+  <div class="dg-frame">
+    <div class="mods-map">
+      <span class="mods-bound" aria-hidden="true"></span>
+      <div class="mods-title"><strong>{{ $p.package }}</strong>{{ with .Get "package-sub" }}<span>{{ . | markdownify }}</span>{{ end }}</div>
+      <code class="mods-head mods-head-swift">{{ .Get "swift-head" }}</code>
+      <code class="mods-head mods-head-droid">{{ .Get "droid-head" }}</code>
+      <div class="dg-box mods-swift mods-target"><strong>{{ $p.target }}</strong>{{ with .Get "target-sub" }}<span>{{ . | markdownify }}</span>{{ end }}</div>
+      <div class="dg-box mods-swift mods-target-ui"><strong>{{ index $p "target-ui" }}</strong>{{ with .Get "target-ui-sub" }}<span>{{ . | markdownify }}</span>{{ end }}</div>
+      <div class="dg-box mods-swift mods-domain"><strong>{{ $p.domain }}</strong>{{ with .Get "domain-sub" }}<span>{{ . | markdownify }}</span>{{ end }}</div>
+      <div class="dg-box mods-droid mods-demo"><strong>{{ $p.demo }}</strong>{{ with .Get "demo-sub" }}<span>{{ . | markdownify }}</span>{{ end }}</div>
+      <div class="dg-box mods-droid mods-ui"><strong>{{ $p.ui }}</strong>{{ with .Get "ui-sub" }}<span>{{ . | markdownify }}</span>{{ end }}</div>
+      <span class="dg-arrow dg-flow dg-flow-down mods-gen-arrow">{{ with .Get "gen-label" }}<span class="dg-flag">{{ . }}</span>{{ end }}</span>
+      <span class="dg-arrow dg-flow dg-flow-down mods-dep-arrow">{{ with .Get "dep-label" }}<span class="dg-flag">{{ replaceRE "([:a-z])([A-Z])" "$1<wbr>$2" (. | htmlEscape) | safeHTML }}</span>{{ end }}</span>
+      <span class="mods-gen-bound" aria-hidden="true"></span>
+      <div class="dg-box mods-module"><strong>{{ $p.module }}</strong>{{ with .Get "module-sub" }}<span>{{ . | markdownify }}</span>{{ end }}</div>
+      <div class="mods-gen"><code>{{ .Get "gen" }}</code>{{ with .Get "gen-sub" }}<span>{{ . | markdownify }}</span>{{ end }}</div>
+    </div>
+  </div>
+  {{- with .Get "caption" }}<figcaption>{{ . | markdownify }}</figcaption>{{ end }}
+</figure>

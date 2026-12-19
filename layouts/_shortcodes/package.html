@@ -1,0 +1,30 @@
+{{- $name := dict -}}
+{{- range slice "server" "client" "dsl" "app" "remote" -}}
+  {{- $name = merge $name (dict . (replaceRE "([a-z])([A-Z])" "$1<wbr>$2" ($.Get . | htmlEscape) | safeHTML)) -}}
+{{- end -}}
+<figure class="dg pkg" role="group"{{ with .Get "label" }} aria-label="{{ . }}"{{ end }}>
+  <div class="dg-frame">
+    <div class="pkg-map">
+      <span class="dg-chip pkg-app">{{ $name.app }}</span>
+      <span class="dg-arrow dg-down pkg-app-arrow" aria-hidden="true"></span>
+      <span class="pkg-bound" aria-hidden="true"></span>
+      <div class="dg-box pkg-client"><strong>{{ $name.client }}</strong>{{ with .Get "client-sub" }}<span>{{ . | markdownify }}</span>{{ end }}</div>
+      <div class="dg-box pkg-server"><strong>{{ $name.server }}</strong>{{ with .Get "server-sub" }}<span>{{ . | markdownify }}</span>{{ end }}</div>
+      <span class="dg-arrow dg-down pkg-dep-client" aria-hidden="true"></span>
+      <span class="dg-arrow dg-down pkg-dep-server" aria-hidden="true"></span>
+      <div class="dg-box pkg-dsl"><strong>{{ $name.dsl }}</strong>{{ with .Get "dsl-sub" }}<span>{{ . | markdownify }}</span>{{ end }}</div>
+      {{- with .Get "name" }}<div class="pkg-name">{{ . | markdownify }}</div>{{ end }}
+    </div>
+    <div class="pkg-routes">
+      <span class="dg-chip pkg-client pkg-r1-from">{{ $name.client }}</span>
+      <span class="dg-arrow dg-flow pkg-r1-flag"><span class="dg-flag">{{ .Get "direct" }}</span></span>
+      <span class="dg-chip dg-remote pkg-r1-to">{{ $name.remote }}</span>
+      <span class="dg-chip pkg-client pkg-r2-from">{{ $name.client }}</span>
+      <span class="dg-arrow dg-flow pkg-r2-flag"><span class="dg-flag">{{ .Get "proxy" }}</span></span>
+      <span class="dg-chip pkg-server pkg-r2-via">{{ $name.server }}</span>
+      <span class="dg-arrow dg-flow pkg-r2-hop" aria-hidden="true"></span>
+      <span class="dg-chip dg-remote pkg-r2-to">{{ $name.remote }}</span>
+    </div>
+  </div>
+  {{- with .Get "caption" }}<figcaption>{{ . | markdownify }}</figcaption>{{ end }}
+</figure>
