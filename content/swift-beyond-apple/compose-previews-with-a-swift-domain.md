@@ -1,7 +1,7 @@
 ---
 title: "Swift broke my Compose previews"
 date: 2026-12-18
-draft: true
+draft: false
 kind: "War story"
 description: "A Compose screen backed by native Swift can't render in an Android Studio preview. Here is why, and the split between Skip's native and transpiled modes that brought the previews back."
 versions: "Skip 1.9.11, Swift 6.4, Xcode 27.1, Kotlin 2.3.0, AGP 9.2.0"
