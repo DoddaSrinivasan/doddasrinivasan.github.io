@@ -224,7 +224,7 @@ It was not free. A few things worth mentioning:
 
 1. **One more target per feature.** And every file in it sits inside `#if !SKIP_BRIDGE`, or the Android build sees the type twice.
 2. **Swift arrays arrive as `skip.lib.Array`, not `List`.** So preview data uses `skip.lib.arrayOf`, and views call `toList()`.
-3. **No `Codable` on a bridged struct.** Enums are fine. Structs break the Android build, while iOS stays green.
+3. **No `Codable` on a bridged struct.** Enums are fine. Structs break the Android build, while iOS stays green. That could change with [swift-serialization](https://github.com/swiftlang/swift-serialization), a new alternative to `Codable`. It is still early, so one to watch.
 4. **The compiler doesn't guard the line.** Pass a native type one level too deep and it still builds. It only fails when someone opens the preview pane.
 
 ## Takeaway
