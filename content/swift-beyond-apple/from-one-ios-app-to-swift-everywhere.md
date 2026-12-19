@@ -1,5 +1,5 @@
 ---
-title: "From one iOS app to Swift everywhere: the journey so far"
+title: "Swift beyond Apple: The journey so far"
 date: 2026-12-12
 draft: false
 kind: "Journey"
@@ -284,7 +284,7 @@ This post is the high-level journey. The next ones are the deep dives, one topic
 
 - Why I put a Swift server in front of someone else's API
 - One Swift package shared by the server, the app, Android and the browser
-- Skip, in depth: native mode, transpiled mode, and how the two fix Compose previews
+- [Skip, in depth: native mode, transpiled mode, and how the two fix Compose previews]({{< relref "compose-previews-with-a-swift-domain.md" >}})
 - Hunting ICU: how `App.wasm` went from 60 MB to 19 MB, and what did and didn't carry over to the APK
 
 Each one gets linked here as it goes out, so this page doubles as the series index. The feed is [RSS](/index.xml), and I'll post each one wherever I happen to be sharing.
