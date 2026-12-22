@@ -265,8 +265,7 @@ Looking back, the interesting part wasn't getting Swift to compile for another p
 
 This post is the high-level journey. The next ones are the deep dives, one topic at a time, each a few minutes' read:
 
-- Why I put a Swift server in front of someone else's API
-- One Swift package shared by the server, the app, Android and the browser
+- [Why my Swift app has a Swift server, and the one package both build on]({{< relref "why-my-swift-app-has-a-swift-server.md" >}})
 - [Skip, in depth: native mode, transpiled mode, and how the two fix Compose previews]({{< relref "compose-previews-with-a-swift-domain.md" >}})
 - Hunting ICU: how `App.wasm` went from 60 MB to 19 MB, and what did and didn't carry over to the APK
 
