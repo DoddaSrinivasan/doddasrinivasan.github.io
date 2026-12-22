@@ -1,0 +1,63 @@
+---
+import { z } from 'astro/zod';
+import { parseProps } from '../../lib/props';
+import { inlineMarkdown } from '../../lib/text';
+
+const schema = z.strictObject({
+  label: z.string().optional(),
+  from: z.string(),
+  fromSub: z.string().optional(),
+  fromTree: z.string(),
+  to: z.string(),
+  toSub: z.string().optional(),
+  toTree: z.string(),
+  flag: z.string().optional(),
+  foot: z.string().optional(),
+  caption: z.string().optional(),
+});
+type Props = z.input<typeof schema>;
+
+const props = parseProps(schema, Astro.props, 'Remap', Astro.url);
+const { label, flag, foot, caption } = props;
+
+// Trees are indented two spaces per level; a trailing " *" marks a key the diagram highlights.
+function tree(source: string) {
+  const lines = source.replace(/^\n+|\n+$/g, '').split('\n');
+  const unindent = (line: string) => line.replace(/^ +/, '');
+  const indent = (line: string) => line.length - unindent(line).length;
+  return lines.map((line, i) => {
+    const marked = line.endsWith(' *');
+    const parent = i + 1 < lines.length && indent(lines[i + 1]) > indent(line);
+    return {
+      key: unindent(marked ? line.slice(0, -2) : line),
+      level: Math.floor(indent(line) / 2),
+      className: marked ? 'remap-mark' : parent ? 'remap-parent' : undefined,
+    };
+  });
+}
+
+const sides = [
+  { side: 'from', title: props.from, sub: props.fromSub, lines: tree(props.fromTree) },
+  { side: 'to', title: props.to, sub: props.toSub, lines: tree(props.toTree) },
+];
+---
+
+<figure class="dg remap" role="group" aria-label={label}>
+  <div class="remap-row">
+    {sides.map(({ side, title, sub, lines }, n) => (
+      <>
+        {n > 0 && <span class="dg-h remap-arrow">{flag && <span class="dg-label">{flag}</span>}</span>}
+        <div class:list={['dg-box dg-prose', `remap-${side}`, { 'dg-ext': side === 'from' }]}>
+          <strong set:html={inlineMarkdown(title)} />{sub && <span set:html={inlineMarkdown(sub)} />}
+          <ul class="remap-tree">
+            {lines.map(({ key, level, className }) => (
+              <li style={`--level: ${level}`} class={className}>{key}</li>
+            ))}
+          </ul>
+        </div>
+      </>
+    ))}
+  </div>
+  {foot && <div class="dg-foot" set:html={inlineMarkdown(foot)} />}
+  {caption && <figcaption set:html={inlineMarkdown(caption)} />}
+</figure>

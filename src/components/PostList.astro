@@ -1,0 +1,19 @@
+---
+import { formatDate, postUrl, type Post } from '../lib/posts';
+
+interface Props {
+  posts: Post[];
+}
+
+const { posts } = Astro.props;
+---
+
+<ul class="post-list">
+  {posts.map((post) => (
+    <li>
+      <a href={postUrl(post)}>{post.data.title}</a>
+      <span class="meta">{formatDate(post.data.date)} · {post.data.kind}</span>
+      {post.data.description && <p>{post.data.description}</p>}
+    </li>
+  ))}
+</ul>

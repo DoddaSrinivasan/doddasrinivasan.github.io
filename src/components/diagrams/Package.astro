@@ -1,0 +1,55 @@
+---
+import { z } from 'astro/zod';
+import { parseProps } from '../../lib/props';
+import { breakCamelCase, inlineMarkdown } from '../../lib/text';
+
+const schema = z.strictObject({
+  label: z.string().optional(),
+  name: z.string().optional(),
+  app: z.string(),
+  client: z.string(),
+  clientSub: z.string().optional(),
+  server: z.string(),
+  serverSub: z.string().optional(),
+  dsl: z.string(),
+  dslSub: z.string().optional(),
+  remote: z.string(),
+  direct: z.string(),
+  proxy: z.string(),
+  caption: z.string().optional(),
+});
+type Props = z.input<typeof schema>;
+
+const props = parseProps(schema, Astro.props, 'Package', Astro.url);
+const { label, name, clientSub, serverSub, dslSub, direct, proxy, caption } = props;
+const app = breakCamelCase(props.app);
+const client = breakCamelCase(props.client);
+const server = breakCamelCase(props.server);
+const dsl = breakCamelCase(props.dsl);
+const remote = breakCamelCase(props.remote);
+---
+
+<figure class="dg pkg" role="group" aria-label={label}>
+  <div class="pkg-map">
+    <span class="dg-box dg-chip pkg-app" set:html={app} />
+    <span class="dg-v pkg-app-arrow" aria-hidden="true"></span>
+    <span class="dg-group pkg-bound" aria-hidden="true"></span>
+    <div class="dg-box dg-in pkg-client"><strong set:html={client} />{clientSub && <span set:html={inlineMarkdown(clientSub)} />}</div>
+    <div class="dg-box dg-in pkg-server"><strong set:html={server} />{serverSub && <span set:html={inlineMarkdown(serverSub)} />}</div>
+    <span class="dg-v pkg-dep-client" aria-hidden="true"></span>
+    <span class="dg-v pkg-dep-server" aria-hidden="true"></span>
+    <div class="dg-box dg-in pkg-dsl"><strong set:html={dsl} />{dslSub && <span set:html={inlineMarkdown(dslSub)} />}</div>
+    {name && <div class="pkg-name" set:html={inlineMarkdown(name)} />}
+  </div>
+  <div class="pkg-routes">
+    <span class="dg-box dg-chip pkg-r1-from" set:html={client} />
+    <span class="dg-h pkg-r1-line"><span class="dg-label">{direct}</span></span>
+    <span class="dg-box dg-chip dg-ext pkg-r1-to" set:html={remote} />
+    <span class="dg-box dg-chip pkg-r2-from" set:html={client} />
+    <span class="dg-h pkg-r2-line"><span class="dg-label">{proxy}</span></span>
+    <span class="dg-box dg-chip pkg-r2-via" set:html={server} />
+    <span class="dg-h pkg-r2-hop" aria-hidden="true"></span>
+    <span class="dg-box dg-chip dg-ext pkg-r2-to" set:html={remote} />
+  </div>
+  {caption && <figcaption set:html={inlineMarkdown(caption)} />}
+</figure>

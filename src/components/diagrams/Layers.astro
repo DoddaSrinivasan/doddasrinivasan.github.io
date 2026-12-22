@@ -1,0 +1,44 @@
+---
+import { z } from 'astro/zod';
+import { parseProps } from '../../lib/props';
+import { inlineMarkdown } from '../../lib/text';
+
+const schema = z.strictObject({
+  label: z.string().optional(),
+  top: z.string(),
+  topSub: z.string().optional(),
+  leftTitle: z.string(),
+  leftSub: z.string().optional(),
+  leftTag: z.string().optional(),
+  leftNote: z.string().optional(),
+  rightTitle: z.string(),
+  rightSub: z.string().optional(),
+  rightTag: z.string().optional(),
+  rightNote: z.string().optional(),
+  foot: z.string().optional(),
+  caption: z.string().optional(),
+});
+type Props = z.input<typeof schema>;
+
+const props = parseProps(schema, Astro.props, 'Layers', Astro.url);
+const { label, top, topSub, foot, caption } = props;
+const sides = [
+  { side: 'left', title: props.leftTitle, sub: props.leftSub, tag: props.leftTag, note: props.leftNote },
+  { side: 'right', title: props.rightTitle, sub: props.rightSub, tag: props.rightTag, note: props.rightNote },
+];
+---
+
+<figure class="dg layers" role="group" aria-label={label}>
+  <div class="dg-box dg-prose layers-top">
+    <strong>{top}</strong>{topSub && <span class="layers-sub" set:html={inlineMarkdown(topSub)} />}
+  </div>
+  <div class="layers-row">
+    {sides.map(({ side, title, sub, tag, note }) => (
+      <div class={`dg-box dg-prose layers-${side}`}>
+        <div class="layers-head"><strong>{title}</strong>{tag && <span class="layers-tag">{tag}</span>}</div>{sub && <span class="layers-sub" set:html={inlineMarkdown(sub)} />}{note && <span class="layers-note" set:html={inlineMarkdown(note)} />}
+      </div>
+    ))}
+  </div>
+  {foot && <div class="dg-foot" set:html={inlineMarkdown(foot)} />}
+  {caption && <figcaption set:html={inlineMarkdown(caption)} />}
+</figure>

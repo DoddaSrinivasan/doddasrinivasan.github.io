@@ -1,0 +1,24 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import { formatDate, type Post } from '../lib/posts';
+import { readingMinutes } from '../lib/summary';
+
+interface Props {
+  post: Post;
+  series: CollectionEntry<'series'>;
+}
+
+const { post, series } = Astro.props;
+const { title, date, kind, versions, tags } = post.data;
+// The meta line above the body needs the body's word count, so render it first.
+const body = await Astro.slots.render('default');
+---
+
+<article>
+  <h1>{title}</h1>
+  <p class="meta">{formatDate(date)} · {kind} · {readingMinutes(body)} min read</p>
+  {versions && <p class="versions">True as of: {versions}</p>}
+  <Fragment set:html={body} />
+  {tags.length > 0 && <p class="tagline">{tags.map((tag) => `#${tag} `).join('')}</p>}
+  <p class="series">Part of the series <a href={`/${series.id}/`}>{series.data.title}</a>. {series.data.description}</p>
+</article>
