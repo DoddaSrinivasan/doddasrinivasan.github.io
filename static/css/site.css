@@ -163,3 +163,28 @@ th { color: var(--muted); font-weight: 600; }
   .mods .dg-flow-down { min-height: 5.4rem; }
   .mods .dg-flag { font-size: .68rem; padding: .1rem .45rem; border-radius: 10px; }
 }
+.steps-row { display: flex; align-items: stretch; margin: 0; padding: 0; list-style: none; }
+.steps-item { flex: 1 1 0; min-width: 0; align-items: center; padding: .75rem .7rem; background: var(--code-bg); border-color: var(--rule); }
+.steps-item strong { font-size: .9375rem; }
+.steps-item > span { font-size: .8rem; padding-bottom: .5rem; }
+.steps-num { width: 1.45rem; height: 1.45rem; margin-bottom: .3rem; border-radius: 50%; display: grid; place-items: center; font-size: .75rem; font-weight: 700; color: var(--muted); border: 1px solid var(--rule); background: var(--bg); }
+.steps-tag { margin-top: auto; padding: .1rem .6rem; border-radius: 999px; font-style: normal; font-size: .75rem; font-weight: 600; line-height: 1.5; color: var(--muted); background: var(--bg); border: 1px solid var(--rule); }
+.steps-last { --tone: #3478f6; background: color-mix(in srgb, var(--tone) var(--tint), var(--bg)); border-color: color-mix(in srgb, var(--tone) var(--edge), var(--bg)); }
+.steps-last .steps-num, .steps-last .steps-tag { border-color: transparent; color: color-mix(in srgb, var(--tone) var(--ink), var(--fg)); background: color-mix(in srgb, var(--tone) var(--pill), var(--bg)); }
+.steps-arrow { flex: 0 0 1.5rem; margin: 0 .3rem; }
+.remap-row { display: grid; grid-template-columns: 1fr 8.5rem 1fr; align-items: center; }
+.remap-row .dg-box { align-self: stretch; padding: .75rem .9rem; }
+.remap-from { background: none; border: 1px dashed color-mix(in srgb, var(--muted) 60%, var(--bg)); }
+.remap-to { --tone: #f05138; }
+.remap-row .dg-box strong { font-size: .95rem; }
+.remap-row .dg-box > span { font-size: .8rem; }
+.remap-row .dg-flag { white-space: normal; text-align: center; max-width: 6.5rem; margin: 0 .5rem; }
+.remap-tree { margin: .55rem auto 0; padding: 0; list-style: none; text-align: left; font: .82rem/1.65 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.remap-tree li { padding-left: calc(var(--level) * 1.1rem); }
+.remap-parent { color: var(--muted); }
+.remap-mark { font-weight: 700; color: color-mix(in srgb, #f05138 var(--ink), var(--fg)); }
+@media (max-width: 560px) {
+  .steps-row, .remap-row { display: flex; flex-direction: column; }
+  .steps-arrow { flex: 0 0 auto; min-height: 1.6rem; }
+  .remap-row .dg-flag { max-width: none; white-space: nowrap; }
+}
