@@ -43,23 +43,21 @@ const sides = [
 ---
 
 <figure class="dg remap" role="group" aria-label={label}>
-  <div class="dg-frame">
-    <div class="remap-row">
-      {sides.map(({ side, title, sub, lines }, n) => (
-        <>
-          {n > 0 && <span class="dg-arrow dg-flow remap-arrow">{flag && <span class="dg-flag">{flag}</span>}</span>}
-          <div class={`dg-box remap-${side}`}>
-            <strong set:html={inlineMarkdown(title)} />{sub && <span set:html={inlineMarkdown(sub)} />}
-            <ul class="remap-tree">
-              {lines.map(({ key, level, className }) => (
-                <li style={`--level: ${level}`} class={className}>{key}</li>
-              ))}
-            </ul>
-          </div>
-        </>
-      ))}
-    </div>
-    {foot && <div class="layers-foot" set:html={inlineMarkdown(foot)} />}
+  <div class="remap-row">
+    {sides.map(({ side, title, sub, lines }, n) => (
+      <>
+        {n > 0 && <span class="dg-h remap-arrow">{flag && <span class="dg-label">{flag}</span>}</span>}
+        <div class:list={['dg-box dg-prose', `remap-${side}`, { 'dg-ext': side === 'from' }]}>
+          <strong set:html={inlineMarkdown(title)} />{sub && <span set:html={inlineMarkdown(sub)} />}
+          <ul class="remap-tree">
+            {lines.map(({ key, level, className }) => (
+              <li style={`--level: ${level}`} class={className}>{key}</li>
+            ))}
+          </ul>
+        </div>
+      </>
+    ))}
   </div>
+  {foot && <div class="dg-foot" set:html={inlineMarkdown(foot)} />}
   {caption && <figcaption set:html={inlineMarkdown(caption)} />}
 </figure>

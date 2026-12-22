@@ -28,20 +28,17 @@ const sides = [
 ];
 ---
 
-<figure class="layers" role="group" aria-label={label}>
-  <div class="layers-frame">
-    <div class="layers-top">
-      <strong>{top}</strong>{topSub && <span set:html={inlineMarkdown(topSub)} />}
-    </div>
-    <div class="layers-link" aria-hidden="true"><svg viewBox="0 0 28 28" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v19M4.5 18.5 9 23l4.5-4.5M19 24V5M14.5 9.5 19 5l4.5 4.5"/></svg></div>
-    <div class="layers-row">
-      {sides.map(({ side, title, sub, tag, note }) => (
-        <div class={`layers-box layers-${side}`}>
-          <strong>{title}</strong>{sub && <span class="layers-sub" set:html={inlineMarkdown(sub)} />}{tag && <span class="layers-tag">{tag}</span>}{note && <span class="layers-note" set:html={inlineMarkdown(note)} />}
-        </div>
-      ))}
-    </div>
-    {foot && <div class="layers-foot" set:html={inlineMarkdown(foot)} />}
+<figure class="dg layers" role="group" aria-label={label}>
+  <div class="dg-box dg-prose layers-top">
+    <strong>{top}</strong>{topSub && <span class="layers-sub" set:html={inlineMarkdown(topSub)} />}
   </div>
+  <div class="layers-row">
+    {sides.map(({ side, title, sub, tag, note }) => (
+      <div class={`dg-box dg-prose layers-${side}`}>
+        <div class="layers-head"><strong>{title}</strong>{tag && <span class="layers-tag">{tag}</span>}</div>{sub && <span class="layers-sub" set:html={inlineMarkdown(sub)} />}{note && <span class="layers-note" set:html={inlineMarkdown(note)} />}
+      </div>
+    ))}
+  </div>
+  {foot && <div class="dg-foot" set:html={inlineMarkdown(foot)} />}
   {caption && <figcaption set:html={inlineMarkdown(caption)} />}
 </figure>

@@ -15,19 +15,17 @@ const { label, items, foot, caption } = parseProps(schema, Astro.props, 'Steps',
 ---
 
 <figure class="dg steps" role="group" aria-label={label}>
-  <div class="dg-frame">
-    <ol class="steps-row">
-      {items.map(({ title, sub, tag }, i) => (
-        <>
-          {i > 0 && <li class="dg-arrow dg-flow steps-arrow" aria-hidden="true"></li>}
-          <li class:list={['dg-box steps-item', { 'steps-last': i === items.length - 1 }]}>
-            <span class="steps-num" aria-hidden="true">{i + 1}</span>
-            <strong set:html={inlineMarkdown(title)} />{sub && <span set:html={inlineMarkdown(sub)} />}{tag && <em class="steps-tag" set:html={inlineMarkdown(tag)} />}
-          </li>
-        </>
-      ))}
-    </ol>
-    {foot && <div class="layers-foot" set:html={inlineMarkdown(foot)} />}
-  </div>
+  <ol class="steps-row">
+    {items.map(({ title, sub, tag }, i) => (
+      <>
+        {i > 0 && <li class="dg-h steps-arrow" aria-hidden="true"></li>}
+        <li class:list={['dg-box dg-prose steps-item', { 'dg-key steps-last': i === items.length - 1 }]}>
+          <span class="steps-num" aria-hidden="true">{i + 1}</span>
+          <strong set:html={inlineMarkdown(title)} />{sub && <span set:html={inlineMarkdown(sub)} />}{tag && <em class="steps-tag" set:html={inlineMarkdown(tag)} />}
+        </li>
+      </>
+    ))}
+  </ol>
+  {foot && <div class="dg-foot" set:html={inlineMarkdown(foot)} />}
   {caption && <figcaption set:html={inlineMarkdown(caption)} />}
 </figure>

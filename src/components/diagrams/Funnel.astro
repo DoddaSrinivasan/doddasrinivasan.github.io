@@ -20,20 +20,18 @@ const { label, items, into, intoSub, cost, costSub, apart, apartSub, caption } =
 ---
 
 <figure class="dg funnel" role="group" aria-label={label} style={`--count: ${items.length}`}>
-  <div class="dg-frame">
-    <div class="funnel-in">
-      {items.map(({ name, sub }) => (
-        <div class="dg-box funnel-item"><code>{name}</code>{sub && <span>{sub}</span>}</div>
-      ))}
-    </div>
-    <div class="funnel-bus" aria-hidden="true"></div>
-    <span class="dg-arrow dg-down funnel-merge" aria-hidden="true"></span>
-    <div class="dg-box funnel-into"><strong>{into}</strong>{intoSub && <span set:html={inlineMarkdown(intoSub)} />}</div>
-    <span class="dg-arrow dg-down funnel-drag" aria-hidden="true"></span>
-    <div class="dg-box funnel-cost"><strong>{cost}</strong>{costSub && <span set:html={inlineMarkdown(costSub)} />}</div>
-    {apart && (
-      <div class="funnel-aside"><div class="dg-box funnel-apart"><strong>{apart}</strong>{apartSub && <span set:html={inlineMarkdown(apartSub)} />}</div></div>
-    )}
+  <div class="funnel-in">
+    {items.map(({ name, sub }) => (
+      <div class="dg-box funnel-item"><code>{name}</code>{sub && <span>{sub}</span>}</div>
+    ))}
   </div>
+  <div class="funnel-bus" aria-hidden="true"></div>
+  <span class="dg-v funnel-merge" aria-hidden="true"></span>
+  <div class="dg-box funnel-into"><strong>{into}</strong>{intoSub && <span set:html={inlineMarkdown(intoSub)} />}</div>
+  <span class="dg-v funnel-drag" aria-hidden="true"></span>
+  <div class="dg-box dg-key funnel-cost"><strong>{cost}</strong>{costSub && <span set:html={inlineMarkdown(costSub)} />}</div>
+  {apart && (
+    <div class="funnel-aside"><div class="dg-box dg-ext funnel-apart"><strong>{apart}</strong>{apartSub && <span set:html={inlineMarkdown(apartSub)} />}</div></div>
+  )}
   {caption && <figcaption set:html={inlineMarkdown(caption)} />}
 </figure>

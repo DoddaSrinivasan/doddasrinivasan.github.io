@@ -30,28 +30,26 @@ const remote = breakCamelCase(props.remote);
 ---
 
 <figure class="dg pkg" role="group" aria-label={label}>
-  <div class="dg-frame">
-    <div class="pkg-map">
-      <span class="dg-chip pkg-app" set:html={app} />
-      <span class="dg-arrow dg-down pkg-app-arrow" aria-hidden="true"></span>
-      <span class="pkg-bound" aria-hidden="true"></span>
-      <div class="dg-box pkg-client"><strong set:html={client} />{clientSub && <span set:html={inlineMarkdown(clientSub)} />}</div>
-      <div class="dg-box pkg-server"><strong set:html={server} />{serverSub && <span set:html={inlineMarkdown(serverSub)} />}</div>
-      <span class="dg-arrow dg-down pkg-dep-client" aria-hidden="true"></span>
-      <span class="dg-arrow dg-down pkg-dep-server" aria-hidden="true"></span>
-      <div class="dg-box pkg-dsl"><strong set:html={dsl} />{dslSub && <span set:html={inlineMarkdown(dslSub)} />}</div>
-      {name && <div class="pkg-name" set:html={inlineMarkdown(name)} />}
-    </div>
-    <div class="pkg-routes">
-      <span class="dg-chip pkg-client pkg-r1-from" set:html={client} />
-      <span class="dg-arrow dg-flow pkg-r1-flag"><span class="dg-flag">{direct}</span></span>
-      <span class="dg-chip dg-remote pkg-r1-to" set:html={remote} />
-      <span class="dg-chip pkg-client pkg-r2-from" set:html={client} />
-      <span class="dg-arrow dg-flow pkg-r2-flag"><span class="dg-flag">{proxy}</span></span>
-      <span class="dg-chip pkg-server pkg-r2-via" set:html={server} />
-      <span class="dg-arrow dg-flow pkg-r2-hop" aria-hidden="true"></span>
-      <span class="dg-chip dg-remote pkg-r2-to" set:html={remote} />
-    </div>
+  <div class="pkg-map">
+    <span class="dg-box dg-chip pkg-app" set:html={app} />
+    <span class="dg-v pkg-app-arrow" aria-hidden="true"></span>
+    <span class="dg-group pkg-bound" aria-hidden="true"></span>
+    <div class="dg-box dg-in pkg-client"><strong set:html={client} />{clientSub && <span set:html={inlineMarkdown(clientSub)} />}</div>
+    <div class="dg-box dg-in pkg-server"><strong set:html={server} />{serverSub && <span set:html={inlineMarkdown(serverSub)} />}</div>
+    <span class="dg-v pkg-dep-client" aria-hidden="true"></span>
+    <span class="dg-v pkg-dep-server" aria-hidden="true"></span>
+    <div class="dg-box dg-in pkg-dsl"><strong set:html={dsl} />{dslSub && <span set:html={inlineMarkdown(dslSub)} />}</div>
+    {name && <div class="pkg-name" set:html={inlineMarkdown(name)} />}
+  </div>
+  <div class="pkg-routes">
+    <span class="dg-box dg-chip pkg-r1-from" set:html={client} />
+    <span class="dg-h pkg-r1-line"><span class="dg-label">{direct}</span></span>
+    <span class="dg-box dg-chip dg-ext pkg-r1-to" set:html={remote} />
+    <span class="dg-box dg-chip pkg-r2-from" set:html={client} />
+    <span class="dg-h pkg-r2-line"><span class="dg-label">{proxy}</span></span>
+    <span class="dg-box dg-chip pkg-r2-via" set:html={server} />
+    <span class="dg-h pkg-r2-hop" aria-hidden="true"></span>
+    <span class="dg-box dg-chip dg-ext pkg-r2-to" set:html={remote} />
   </div>
   {caption && <figcaption set:html={inlineMarkdown(caption)} />}
 </figure>
