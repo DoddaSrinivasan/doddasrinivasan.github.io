@@ -1,0 +1,47 @@
+---
+import { z } from 'astro/zod';
+import { parseProps } from '../../lib/props';
+import { inlineMarkdown } from '../../lib/text';
+
+const schema = z.strictObject({
+  label: z.string().optional(),
+  top: z.string(),
+  topSub: z.string().optional(),
+  leftTitle: z.string(),
+  leftSub: z.string().optional(),
+  leftTag: z.string().optional(),
+  leftNote: z.string().optional(),
+  rightTitle: z.string(),
+  rightSub: z.string().optional(),
+  rightTag: z.string().optional(),
+  rightNote: z.string().optional(),
+  foot: z.string().optional(),
+  caption: z.string().optional(),
+});
+type Props = z.input<typeof schema>;
+
+const props = parseProps(schema, Astro.props, 'Layers', Astro.url);
+const { label, top, topSub, foot, caption } = props;
+const sides = [
+  { side: 'left', title: props.leftTitle, sub: props.leftSub, tag: props.leftTag, note: props.leftNote },
+  { side: 'right', title: props.rightTitle, sub: props.rightSub, tag: props.rightTag, note: props.rightNote },
+];
+---
+
+<figure class="layers" role="group" aria-label={label}>
+  <div class="layers-frame">
+    <div class="layers-top">
+      <strong>{top}</strong>{topSub && <span set:html={inlineMarkdown(topSub)} />}
+    </div>
+    <div class="layers-link" aria-hidden="true"><svg viewBox="0 0 28 28" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v19M4.5 18.5 9 23l4.5-4.5M19 24V5M14.5 9.5 19 5l4.5 4.5"/></svg></div>
+    <div class="layers-row">
+      {sides.map(({ side, title, sub, tag, note }) => (
+        <div class={`layers-box layers-${side}`}>
+          <strong>{title}</strong>{sub && <span class="layers-sub" set:html={inlineMarkdown(sub)} />}{tag && <span class="layers-tag">{tag}</span>}{note && <span class="layers-note" set:html={inlineMarkdown(note)} />}
+        </div>
+      ))}
+    </div>
+    {foot && <div class="layers-foot" set:html={inlineMarkdown(foot)} />}
+  </div>
+  {caption && <figcaption set:html={inlineMarkdown(caption)} />}
+</figure>

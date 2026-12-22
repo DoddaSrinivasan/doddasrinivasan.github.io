@@ -1,0 +1,42 @@
+---
+import type { ImageMetadata } from 'astro';
+import { getImage } from 'astro:assets';
+import { z } from 'astro/zod';
+import { parseProps } from '../../lib/props';
+import { inlineMarkdown } from '../../lib/text';
+
+const schema = z.strictObject({
+  src: z.array(z.string()).min(1),
+  alt: z.string(),
+  width: z.number().int().positive().default(600),
+  caption: z.string().optional(),
+});
+type Props = z.input<typeof schema>;
+
+const { src, alt, width, caption } = parseProps(schema, Astro.props, 'Screens', Astro.url);
+
+const images = import.meta.glob<ImageMetadata>('/src/content/*/images/**/*.{png,jpg,jpeg,gif,webp,avif}', {
+  eager: true,
+  import: 'default',
+});
+
+// Paths are relative to the series folder, which is the first segment of the post's URL.
+const series = Astro.url.pathname.split('/').filter(Boolean)[0];
+const screens = await Promise.all(
+  src.map(async (path) => {
+    const original = images[`/src/content/${series}/${path.trim()}`];
+    if (!original) throw new Error(`Screens: "${path}" not found under src/content/${series}/`);
+    const resized = await getImage({ src: original, width, format: original.format });
+    return { original, resized };
+  }),
+);
+---
+
+<figure class="screens">
+  <div class="screens-row">
+    {screens.map(({ original, resized }) => (
+      <a href={original.src} style={`max-width: ${resized.attributes.width}px`}><img src={resized.src} width={resized.attributes.width} height={resized.attributes.height} alt={alt} loading="lazy"></a>
+    ))}
+  </div>
+  {caption && <figcaption set:html={inlineMarkdown(caption)} />}
+</figure>

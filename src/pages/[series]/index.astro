@@ -1,0 +1,32 @@
+---
+import { getCollection, type CollectionEntry } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import PostList from '../../components/PostList.astro';
+import { getPosts, seriesId } from '../../lib/posts';
+
+export async function getStaticPaths() {
+  const posts = await getPosts();
+  return (await getCollection('series')).map((series) => ({
+    params: { series: series.id },
+    props: { series, posts: posts.filter((post) => seriesId(post) === series.id) },
+  }));
+}
+
+interface Props {
+  series: CollectionEntry<'series'>;
+  posts: Awaited<ReturnType<typeof getPosts>>;
+}
+
+const { series, posts } = Astro.props;
+const { title, description, comingSoon } = series.data;
+---
+
+<Base title={title} description={description}>
+  <h1>{title}</h1>
+  {description && <p class="tagline">{description}</p>}
+  {posts.length > 0 ? (
+    <PostList posts={posts} />
+  ) : (
+    <p class="meta">{comingSoon ? 'Coming later.' : 'First post coming soon.'}</p>
+  )}
+</Base>

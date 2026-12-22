@@ -1,0 +1,28 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../layouts/Base.astro';
+import { Content as Intro, compiledContent } from '../data/intro.md';
+import { plainSummary } from '../lib/summary';
+
+const series = (await getCollection('series')).sort((a, b) => a.data.weight - b.data.weight);
+---
+
+<Base summary={plainSummary(await compiledContent())}>
+  <div class="intro"><Intro /></div>
+  <h2>Series</h2>
+  <ul class="post-list">
+    {series.map(({ id, data }) => (
+      <li>
+        {data.comingSoon ? (
+          <>
+            <span class="series-title">{data.title}</span>
+            <span class="meta">Coming later</span>
+          </>
+        ) : (
+          <a href={`/${id}/`}>{data.title}</a>
+        )}
+        {data.description && <p>{data.description}</p>}
+      </li>
+    ))}
+  </ul>
+</Base>

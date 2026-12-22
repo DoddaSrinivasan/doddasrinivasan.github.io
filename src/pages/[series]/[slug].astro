@@ -1,0 +1,27 @@
+---
+import { getEntry, render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import Article from '../../components/Article.astro';
+import { getPosts, postSlug, seriesId, type Post } from '../../lib/posts';
+
+export async function getStaticPaths() {
+  return (await getPosts()).map((post) => ({
+    params: { series: seriesId(post), slug: postSlug(post) },
+    props: { post },
+  }));
+}
+
+interface Props {
+  post: Post;
+}
+
+const { post } = Astro.props;
+const series = await getEntry('series', seriesId(post));
+if (!series) throw new Error(`${post.id}: no series "${seriesId(post)}" in src/data/series.json`);
+const { Content } = await render(post);
+const { title, description, keywords, images, date } = post.data;
+---
+
+<Base title={title} description={description} keywords={keywords} images={images} article={{ section: series.id, date }}>
+  <Article post={post} series={series}><Content /></Article>
+</Base>

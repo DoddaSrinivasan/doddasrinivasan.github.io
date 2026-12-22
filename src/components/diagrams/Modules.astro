@@ -1,0 +1,56 @@
+---
+import { z } from 'astro/zod';
+import { parseProps } from '../../lib/props';
+import { breakCamelCase, breakCamelCaseAndColons, inlineMarkdown } from '../../lib/text';
+
+const schema = z.strictObject({
+  label: z.string().optional(),
+  package: z.string(),
+  packageSub: z.string().optional(),
+  swiftHead: z.string(),
+  droidHead: z.string(),
+  target: z.string(),
+  targetSub: z.string().optional(),
+  targetUi: z.string(),
+  targetUiSub: z.string().optional(),
+  domain: z.string(),
+  domainSub: z.string().optional(),
+  demo: z.string(),
+  demoSub: z.string().optional(),
+  ui: z.string(),
+  uiSub: z.string().optional(),
+  genLabel: z.string().optional(),
+  depLabel: z.string().optional(),
+  module: z.string(),
+  moduleSub: z.string().optional(),
+  gen: z.string(),
+  genSub: z.string().optional(),
+  caption: z.string().optional(),
+});
+type Props = z.input<typeof schema>;
+
+const p = parseProps(schema, Astro.props, 'Modules', Astro.url);
+const md = (text?: string) => (text ? inlineMarkdown(text) : undefined);
+---
+
+<figure class="dg mods" role="group" aria-label={p.label}>
+  <div class="dg-frame">
+    <div class="mods-map">
+      <span class="mods-bound" aria-hidden="true"></span>
+      <div class="mods-title"><strong set:html={breakCamelCase(p.package)} />{p.packageSub && <span set:html={md(p.packageSub)} />}</div>
+      <code class="mods-head mods-head-swift">{p.swiftHead}</code>
+      <code class="mods-head mods-head-droid">{p.droidHead}</code>
+      <div class="dg-box mods-swift mods-target"><strong set:html={breakCamelCase(p.target)} />{p.targetSub && <span set:html={md(p.targetSub)} />}</div>
+      <div class="dg-box mods-swift mods-target-ui"><strong set:html={breakCamelCase(p.targetUi)} />{p.targetUiSub && <span set:html={md(p.targetUiSub)} />}</div>
+      <div class="dg-box mods-swift mods-domain"><strong set:html={breakCamelCase(p.domain)} />{p.domainSub && <span set:html={md(p.domainSub)} />}</div>
+      <div class="dg-box mods-droid mods-demo"><strong set:html={breakCamelCase(p.demo)} />{p.demoSub && <span set:html={md(p.demoSub)} />}</div>
+      <div class="dg-box mods-droid mods-ui"><strong set:html={breakCamelCase(p.ui)} />{p.uiSub && <span set:html={md(p.uiSub)} />}</div>
+      <span class="dg-arrow dg-flow dg-flow-down mods-gen-arrow">{p.genLabel && <span class="dg-flag">{p.genLabel}</span>}</span>
+      <span class="dg-arrow dg-flow dg-flow-down mods-dep-arrow">{p.depLabel && <span class="dg-flag" set:html={breakCamelCaseAndColons(p.depLabel)} />}</span>
+      <span class="mods-gen-bound" aria-hidden="true"></span>
+      <div class="dg-box mods-module"><strong set:html={breakCamelCase(p.module)} />{p.moduleSub && <span set:html={md(p.moduleSub)} />}</div>
+      <div class="mods-gen"><code>{p.gen}</code>{p.genSub && <span set:html={md(p.genSub)} />}</div>
+    </div>
+  </div>
+  {p.caption && <figcaption set:html={md(p.caption)} />}
+</figure>
