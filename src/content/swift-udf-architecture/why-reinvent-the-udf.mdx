@@ -168,7 +168,7 @@ Each change started the same way. I decided on the constraints I needed, and wor
 
 **Android engineers get a first-class experience on top of Swift.**
 
-That includes working Compose previews, and a preview needs the state to be plain Kotlin. So `Store` had to stop requiring `Observable` state: a few lines across four files, in code I own. [The Compose previews post](/swift-beyond-apple/compose-previews-with-a-swift-domain/) has the full story.
+That includes working Compose previews. Achieving this meant making the feature state available as plain Kotlin, which required changes to how `Store` handled `Observable` state. A few lines across four files, in code I own. I covered the reasoning and implementation in [Compose previews with a Swift domain](/swift-beyond-apple/compose-previews-with-a-swift-domain/).
 
 **The same core runs on every platform.**
 
@@ -217,6 +217,6 @@ Each post takes one decision, shows how that piece is built, what I chose and wh
 
 - **Who owns a task?** Effects, ids and cancellation, and the two bugs above.
 - **What counts as state, and who may write it.** Why state is a class, and why text input isn't state.
-- **One reducer on three runtimes.** What the architecture had to give up to run on SwiftUI, Compose and in the browser.
+- **One reducer on three runtimes.** What the architecture had to give up to run on Apple platforms, on Android and as Wasm in the browser.
 - **How features talk without sharing a store.** Flows and services instead of one store tree.
 - **Testing without sleeping, tracing without a tracing module.** What the core ships, and what stays a pattern.
