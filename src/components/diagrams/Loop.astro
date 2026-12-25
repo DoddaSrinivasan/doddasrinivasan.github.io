@@ -1,0 +1,51 @@
+---
+import { z } from 'astro/zod';
+import { parseProps } from '../../lib/props';
+import { inlineMarkdown } from '../../lib/text';
+
+const schema = z.strictObject({
+  label: z.string().optional(),
+  view: z.string(),
+  viewSub: z.string().optional(),
+  store: z.string(),
+  storeSub: z.string().optional(),
+  reducer: z.string(),
+  reducerSub: z.string().optional(),
+  reducerTag: z.string().optional(),
+  effect: z.string(),
+  effectSub: z.string().optional(),
+  effectTag: z.string().optional(),
+  send: z.string(),
+  read: z.string(),
+  returns: z.string(),
+  back: z.string(),
+  foot: z.string().optional(),
+  caption: z.string().optional(),
+});
+type Props = z.input<typeof schema>;
+
+const props = parseProps(schema, Astro.props, 'Loop', Astro.url);
+const { label, view, viewSub, store, storeSub, reducer, reducerSub, reducerTag, effect, effectSub, effectTag, send, read, returns, back, foot, caption } = props;
+---
+
+<figure class="dg loop" role="group" aria-label={label}>
+  <div class="dg-box loop-view"><strong>{view}</strong>{viewSub && <span set:html={inlineMarkdown(viewSub)} />}</div>
+  <div class="loop-ports">
+    <span class="dg-v"><code class="dg-label loop-send">{send}</code></span>
+    <span class="dg-v loop-up"><span class="dg-label">{read}</span></span>
+  </div>
+  <div class="dg-group loop-store">
+    <div class="loop-head"><strong>{store}</strong>{storeSub && <span set:html={inlineMarkdown(storeSub)} />}</div>
+    <span class="dg-v loop-in" aria-hidden="true"></span>
+    <div class="dg-box dg-prose dg-key loop-reducer">
+      <div class="loop-title"><strong>{reducer}</strong>{reducerTag && <span class="loop-tag">{reducerTag}</span>}</div>{reducerSub && <span set:html={inlineMarkdown(reducerSub)} />}
+    </div>
+    <span class="dg-h loop-returns"><span class="dg-label">{returns}</span></span>
+    <div class="dg-box dg-prose dg-in loop-effect">
+      <div class="loop-title"><strong>{effect}</strong>{effectTag && <span class="loop-tag">{effectTag}</span>}</div>{effectSub && <span set:html={inlineMarkdown(effectSub)} />}
+    </div>
+    <span class="dg-v loop-up loop-back"><code class="dg-label loop-send">{back}</code></span>
+  </div>
+  {foot && <div class="dg-foot" set:html={inlineMarkdown(foot)} />}
+  {caption && <figcaption set:html={inlineMarkdown(caption)} />}
+</figure>

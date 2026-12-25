@@ -32,6 +32,10 @@ pre { padding: .9rem 1rem; overflow-x: auto; border-radius: 8px; font-size: max(
 code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9em; }
 :not(pre) > code { background: var(--code-bg); padding: .1em .35em; border-radius: 4px; }
 blockquote { margin: 1rem 0; padding-left: 1rem; border-left: 3px solid var(--rule); color: var(--muted); }
+.callout { margin: 1.5rem 0; padding: 1rem 1.25rem; border-radius: 14px; background: color-mix(in srgb, var(--accent) 7%, var(--bg)); }
+@media (prefers-color-scheme: dark) { .callout { background: color-mix(in srgb, var(--accent) 14%, var(--bg)); } }
+.callout-label { display: block; margin-bottom: .3rem; font-size: .8rem; letter-spacing: .04em; text-transform: uppercase; color: color-mix(in srgb, var(--accent) 72%, var(--fg)); }
+.callout > :last-child { margin-bottom: 0; }
 .series { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid var(--rule); color: var(--muted); font-size: .95rem; }
 .site-footer { margin-top: 3rem; color: var(--muted); font-size: .85rem; }
 .screens { margin: 1.5rem 0; }

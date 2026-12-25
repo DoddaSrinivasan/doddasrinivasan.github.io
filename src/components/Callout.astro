@@ -1,0 +1,14 @@
+---
+import { z } from 'astro/zod';
+import { parseProps } from '../lib/props';
+
+const schema = z.strictObject({ label: z.string().optional() });
+type Props = z.input<typeof schema>;
+
+const { label } = parseProps(schema, Astro.props, 'Callout', Astro.url);
+---
+
+<aside class="callout">
+  {label && <strong class="callout-label">{label}</strong>}
+  <slot />
+</aside>

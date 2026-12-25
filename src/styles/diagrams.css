@@ -134,6 +134,24 @@
 .remap-parent { color: var(--muted); }
 .remap-mark { font-weight: 600; color: var(--dg-accent-ink); }
 
+.loop-ports, .loop-store { display: grid; grid-template-columns: 1fr 8.5rem 1fr; padding: 0 var(--dg-pad); }
+.loop-ports > .dg-v { min-height: calc(var(--dg-u) * 9); }
+.loop-ports > .loop-up { grid-column: 3; }
+.loop-store { padding-bottom: var(--dg-pad); }
+.loop-head { grid-area: 1 / 1 / 2 / 4; display: flex; flex-direction: column; gap: .2rem; margin: 0 calc(-1 * var(--dg-pad)); padding: calc(var(--dg-u) * 1.75) var(--dg-pad); border-bottom: 1px solid var(--dg-hairline); text-align: center; }
+.loop-head > span { font-size: var(--dg-text); color: var(--muted); }
+.loop-in { grid-area: 2 / 1; min-height: calc(var(--dg-u) * 8); }
+.loop-back { grid-area: 2 / 3; }
+.loop-reducer { grid-area: 3 / 1; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 28%, var(--bg)); }
+.loop-returns { grid-area: 3 / 2; }
+.loop-effect { grid-area: 3 / 3; }
+.loop-title { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .2rem var(--dg-u); }
+.loop-tag { padding: .1rem .5rem; border-radius: 1rem; box-shadow: inset 0 0 0 1px var(--dg-hairline); font-size: var(--dg-small); font-weight: 500; color: var(--muted); }
+.loop-reducer .loop-tag { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 28%, var(--bg)); color: var(--dg-accent-ink); }
+.loop .loop-send { padding: .2rem .6rem; border-radius: 1rem; background: var(--dg-card); box-shadow: inset 0 0 0 1px var(--dg-line); font-weight: 600; color: var(--heading); }
+.loop-up::before { top: var(--dg-head); bottom: 0; }
+.loop-up::after { top: 0; bottom: auto; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+
 @container (max-width: 34rem) {
   .dg > * { --dg-pad: calc(var(--dg-u) * 2); }
   .pkg-routes { grid-template-columns: 1fr 1fr; column-gap: var(--dg-gap); row-gap: 0; align-items: stretch; }
@@ -160,4 +178,19 @@
   .steps-arrow { flex: 0 0 auto; }
   .pkg-routes .pkg-r2-line, .remap-row .remap-arrow { min-height: calc(var(--dg-u) * 9); }
   .pkg-routes .pkg-r2-hop { min-height: calc(var(--dg-u) * 4); }
+  .loop-ports { grid-template-columns: 1fr 1fr; padding: 0; }
+  .loop-ports > .loop-up { grid-column: 2; }
+  .loop-store { grid-template-columns: 1fr calc(var(--dg-u) * 3); }
+  .loop-head { grid-area: 1 / 1 / 2 / 3; }
+  .loop-in { width: calc(50cqi - 2 * var(--dg-pad)); }
+  .loop-returns { grid-area: 4 / 1; flex-direction: column; min-height: calc(var(--dg-u) * 8); }
+  .loop-returns::before { top: 0; bottom: var(--dg-head); left: calc(50% - .5px); right: auto; width: 1px; height: auto; }
+  .loop-returns::after { top: auto; bottom: 0; left: calc(50% - 4.5px); right: auto; width: 9px; height: var(--dg-head); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+  .loop-returns > .dg-label { position: relative; inset: auto; padding: .3rem 0; background: var(--dg-surface); }
+  .loop-effect { grid-area: 5 / 1; }
+  .loop-back { grid-area: 2 / 2 / 6 / 3; align-items: flex-end; justify-content: flex-start; padding-top: calc(var(--dg-u) * 2.25); }
+  .loop-back::before { left: 0; right: 4px; bottom: calc(var(--dg-u) * 4); width: auto; border: solid var(--dg-line); border-width: 0 1px 1px 0; border-radius: 0 0 var(--dg-radius-sm) 0; background: none; }
+  .loop-back::after { left: auto; right: 0; }
+  .loop-back > .dg-label { margin-right: calc(var(--dg-u) * -1); }
+  .loop .loop-send { max-width: none; white-space: nowrap; }
 }

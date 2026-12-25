@@ -3,5 +3,11 @@
     "title": "Swift Beyond Apple",
     "description": "Practical Field notes from taking one Swift app to iOS, Android, the web and the server.",
     "weight": 1
+  },
+  "swift-udf-architecture": {
+    "title": "Swift UDF Architecture",
+    "description": "Building a small unidirectional data flow architecture in Swift that works on all platforms, one decision at a time. A reference for building your own.",
+    "weight": 2,
+    "comingSoon": true
   }
 }
