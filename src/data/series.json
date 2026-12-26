@@ -6,7 +6,7 @@
   },
   "swift-udf-architecture": {
     "title": "Swift UDF Architecture",
-    "description": "Building a small unidirectional data flow architecture in Swift that works on all platforms, one decision at a time. A reference for building your own.",
+    "description": "Reinventing the wheel on purpose, one decision at a time. A small unidirectional data flow architecture in Swift that runs on Apple platforms, Android and the web: who owns a task, what counts as state, how features talk to each other, and how it is all tested. A reference for building your own, not a library to adopt.",
     "weight": 2
   }
 }
