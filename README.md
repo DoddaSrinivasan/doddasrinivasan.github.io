@@ -35,8 +35,9 @@ import Screens from '../../components/diagrams/Screens.astro';
 ```
 
 Paths are relative to the series folder, and a path that doesn't match a file fails the build. The other
-diagrams (`Steps`, `Funnel`, `Remap`, `Package`, `Modules`, `Layers`) live in `src/components/diagrams/`;
-the existing posts show how each is used.
+diagrams (`Steps`, `Funnel`, `Remap`, `Package`, `Modules`, `Layers`, `Loop`) live in `src/components/diagrams/`;
+the existing posts show how each is used. For a highlighted box, wrap a paragraph in `Callout` from
+`src/components/Callout.astro`; its `label` is optional.
 
 Link to another post with its path, for example `/swift-beyond-apple/my-post-title/`.
 
