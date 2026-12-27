@@ -245,4 +245,4 @@ Some of this is still rough, and you should know where:
 - **A store's `deinit` cancels its effects, but doesn't wait for them.** A flow such as log out and then wipe the data needs to know the work has stopped. That needs an explicit shutdown, which doesn't exist yet.
 - **A send can arrive after its store is gone.** That happens with an `.application` effect, and in the short window when a store is released off the main actor and its effects are not cancelled yet. No state changes, but a debug build stops at an assertion and a release build drops the action.
 
-The next post is about the other half of ownership: what counts as state, and who may write it.
+The next post, State Management in Swift UDF, is about the other half of ownership: what counts as state, and who may write it.

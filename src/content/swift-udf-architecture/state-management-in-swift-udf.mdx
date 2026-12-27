@@ -1,0 +1,242 @@
+---
+title: "State Management in Swift UDF"
+date: 2026-12-27
+draft: true
+kind: "Decision"
+description: "It is tempting to put everything a screen shows into the store, down to the text in a search field. Here is how I decide what belongs in a feature's state in my own UDF architecture, and how the reducer stays its only writer."
+versions: "Swift 6.4, swift-udf-architecture 0.2.1"
+tags: ["Swift", "Architecture", "UDF", "SwiftUI", "Observation", "StateManagement", "Bindings", "iOS"]
+keywords: ["Swift UDF state class or struct", "Observable class state SwiftUI performance", "SwiftUI binding that sends an action", "text field state unidirectional data flow", "view state vs store state SwiftUI", "build your own UDF state"]
+---
+
+import Callout from '../../components/Callout.astro';
+import Layers from '../../components/diagrams/Layers.astro';
+
+In the [first post](/swift-udf-architecture/reinventing-the-wheel-on-purpose/), I introduced the two questions that drove me to write my own UDF library:
+
+<Callout label="Two questions">
+1. How much of a UDF framework do I actually need?
+2. How much of structured concurrency could an architecture simplify?
+</Callout>
+
+This post answers another part of the first question: state, its ownership and management.
+
+If unidirectional data flow (UDF) is new to you, the loop is short. A view sends an action to a store. A function called a reducer changes the state and may return an effect, which could be asynchronous work. The view reads the state and redraws when it changes.
+
+## The initial setup
+
+I started from the UDF setup I knew. The earlier version of my app was built on [TCA](https://github.com/pointfreeco/swift-composable-architecture), and that setup has three properties:
+
+- **State is a struct.** The store keeps it in a property, and the reducer changes it through `inout`.
+- **The store is the single owner of state.** Everything the screen shows lives there, including the text in a search field.
+- **A binding is set through an action.** A control that edits a value sends an action, and the reducer writes the value.
+
+I built these decisions into the early version of the library. This was its store:
+
+```swift
+@MainActor
+@Observable
+public final class Store<State, Action> {
+    public private(set) var state: State
+
+    public func send(_ action: Action) {
+        let effect = reducer.reduce(&state, action)
+        // …runs the effect
+    }
+}
+```
+
+For a search screen that shows results as the user types, that setup looks like this:
+
+```swift
+struct SearchState {
+    var query = ""
+    var results: [String] = []
+    var isLoading = false
+}
+
+// In the reducer: the text arrives as an action and is copied into state.
+case let .queryChanged(query):
+    state.query = query
+    state.isLoading = true
+    // …starts the search
+
+// In the view: the text field reads state and sends an action.
+TextField("Search", text: Binding(
+    get: { store.state.query },
+    set: { store.send(.queryChanged($0)) }
+))
+```
+
+Two things about this setup kept bothering me time and time again:
+
+1. State as a struct.
+2. The store as the single owner of state.
+
+## The problem with state as a struct
+
+The [Observation](https://developer.apple.com/documentation/observation) framework allows tracking individual properties of an `@Observable` class. Store is the Observable class, and `state` is its one tracked property. A SwiftUI view that reads `store.state.isLoading` is recorded as reading the whole `state` struct. Passing `&state` to the reducer, and updating a property, counts as a change to entire `state`. So every property change, revaluated the View, even if that property is not referenced in the View.
+
+TCA keeps struct state and solves this with a macro of its own, `@ObservableState`, which gives each property of the struct its own tracking. Underneath, the macro builds on Point-Free's Perception library, which replicates Apple's `ObservationRegistrar` and `withObservationTracking` as `PerceptionRegistrar` and `withPerceptionTracking`. That is complex, and it comes with specific answers to struct identity.
+
+### Deciding on state as an Observable class
+
+Observation is designed around classes whose properties the views read, and keeping a struct meant working against it. I chose to keep the state vanilla Swift and stop fighting the framework Apple provides. The state became an `@Observable` class, and the reducer now receives the state object itself:
+
+```swift
+public struct Reducer<State, Action>: Sendable {
+    public let reduce: @MainActor (State, Action) -> Effect<Action>?
+}
+```
+
+The store holds one reference to that object and never replaces it. It is marked `@dynamicMemberLookup`, so `store.isLoading` reads `isLoading` on the state object, and that single property is what the view is recorded as reading.
+
+What the class gives:
+
+- **A view is invalidated only by the properties it reads.**  With the struct, a view that read only `isLoading` was invalidated when `results` changed. With the class, invalidations were precise.
+- **Improvements from Apple arrive on day one.** The tracking is done by Swift's own `@Observable` macro and by SwiftUI. When Apple makes either of them faster, the app gets that as soon as it ships, with nothing in my library to update first.
+- **It paid off on Android.** The app later reached Android through [Skip](https://skip.tools), which compiles the same Swift for Android. Skip's bridge understands `@Observable` and reports each property read and write to Jetpack Compose, so a Compose screen redraws from the same state object. State with tracking of my own would have needed a bridge of its own.
+
+### The drawback of state as a class
+
+What it costs:
+
+- **A class gives up what a struct provides for free.** There is no copy of the state from before an action to compare with the one after. Tests assert on individual properties, and snapshots or undo would have to be built by hand.
+- **`Equatable` and `Hashable` are not synthesized automatically.** Swift writes these conformances for a struct. For a class, `==` and `hash(into:)` have to be written by hand and kept in step with every new property.
+- **A reference can be written by anyone who holds it.** The compiler no longer guards the state, which meant state could be updated outside the store's reducer.
+
+In an UDF, only the reducer changes state. With a struct behind `private(set)`, the compiler enforced that. With a class, I needed alternative enforcements.
+
+An effect cannot write. The closure that holds its work is `@Sendable`, and the state class is not `Sendable`, so capturing the state in an effect is a compile error. An effect only gets a `send` function, which delivers an action back to the reducer. Ofcourse, one could make state class `Sendable` and by-pass this
+
+A view can. `store.state.isLoading = true` compiles, because `state` is an object with `var` properties. What the compiler used to enforce now becomes a SwiftLint rule, or a rule for coding agents. That was a decision I was fine with.
+
+## The problem with the store being the single owner of state
+
+This problem first showed up as a complaint about bindings.
+
+### Binding through an action felt like a ceremony
+
+Look again at what the search field needs in the initial setup: a property in state, an action case, a reducer branch that copies the payload into the property, and a `Binding` that reads one and sends the other. All of it moves a string from the text field back to the same text field, and adds no value on the way.
+
+Once the state was a class, I took a shortcut: bindings that wrote into the state object directly. Which removed the ceremony, but it broke the rule that only the reducer changes state.
+
+```swift
+Binding(
+    get: { self.state[keyPath: keyPath] },
+    set: { newValue in
+        self.state[keyPath: keyPath] = newValue
+    }
+)
+```
+
+These attempts tried to make it cheaper for the store to own the text. The question I had skipped was whether the store should own it.
+
+### What the search domain needs to know
+
+The single responsibility principle. The search domain is responsible for finding results against a given queery. For that it needs to be told what to search for. It has no reason to hold the text while the user is still typing it. Holding the content of a text field is the view's responsibility, like focus or scroll position.
+
+The same mental model applies to actions. An action is the domain's API, so it names what the domain should do and carries what the domain needs. The counter example in the library has these:
+
+```swift
+public enum CounterAction: Sendable {
+    case increment
+    case decrement
+}
+```
+
+There is no `plusButtonTapped`.
+
+A test I find useful is to imagine an agent using the domain in place of a person. An agent doesn't press a button or type into a field. It uses the API:
+
+```swift
+store.send(.search("swift"))
+```
+
+If the domain only works after something has written `state.query` and then sent `queryChanged`, the view has leaked into it. The app already has callers like that: SwiftUI, Jetpack Compose on Android and React in the browser all drive the same stores.
+
+### State split between the store and the view
+
+This thinking gave me the model I use now:
+
+- **The store owns what the domain produces and reads.** Results, a loading flag, an error. Only the reducer writes it.
+- **The view owns what its controls produce.** The text being typed, focus, scroll position and whether a sheet is showing, for as long as the domain's logic never reads them.
+- **They communicate in one direction each.** The view sends actions that carry what the domain needs. The store exposes state that the view observes.
+
+The search screen now looks like this:
+
+```swift
+@Observable
+final class SearchState {
+    var results: [String] = []
+    var isLoading = false
+}
+
+// In the reducer: the query arrives with the action and goes to the effect.
+case let .search(query):
+    state.isLoading = true
+
+    return .async(id: SearchEffectId.search) { send in
+        let results = await SearchAPI().search(query)
+        await send(.resultsLoaded(results))
+    }
+
+// In the view: the text field is bound to the view's own state.
+@State private var draft = ""
+
+TextField("Search", text: $draft)
+    .onChange(of: draft) { _, query in
+        store.send(.search(query))
+    }
+```
+
+The text never becomes state. Typing no longer changes anything the store's views observe, and the action cannot arrive with stale text, because it carries its own.
+
+<Layers
+  label="On a search screen, the view owns the text being typed, focus and scroll position, and the store owns the results and the loading flag. Typed text crosses from the view to the store as the payload of an action."
+  top="A search screen"
+  topSub="Each value has one owner"
+  leftTitle="View"
+  leftTag="@State"
+  leftSub="The text being typed, focus, scroll position"
+  leftNote="Produced by a control and read only by that control."
+  rightTitle="Store"
+  rightTag="state"
+  rightSub="`results`, `isLoading`"
+  rightNote="Written by the reducer. Read by views and by other actions."
+  foot="Typed text crosses over as the payload of an action: `store.send(.search(text))`."
+/>
+
+A value that a control produces moves into the store once the domain's logic reads it: a form that is validated on submit, a draft that has to survive the screen going away, or a setting behind a toggle or a slider.
+
+A control bound to such a value still needs a `Binding`. The bindings that wrote into state are gone, and "Writing state from outside the reducer, including through bindings" is on the library's list of non-goals. In their place is a helper that reads state and sends an action:
+
+```swift
+extension Store {
+    public func binding<Value>(
+        _ keyPath: KeyPath<State, Value>,
+        send action: @escaping (Value) -> Action
+    ) -> Binding<Value> {
+        Binding(
+            get: { self.state[keyPath: keyPath] },
+            // The new value becomes an action, and the reducer decides what to store.
+            set: { self.send(action($0)) }
+        )
+    }
+}
+```
+
+This is the binding through an action from the initial setup. Here the round trip adds value, because the reducer decides what is stored. If it clamps a volume to the range 0 to 10 and a slider asks for 42, the binding reads back 10.
+
+## What I chose, and the alternatives
+
+These are the choices in this post, each with another answer and when it fits.
+
+- **The type of state.** An `@Observable` class. The other answer is a struct with per-property tracking from a macro you write or adopt. It fits when you need value semantics: comparing whole states in tests, snapshots or undo.
+- **Who can write.** The reducer, by convention, with a lint rule or a rule for coding agents in place of the compiler's check. A struct kept inside the store gets that check for free.
+- **Who owns state.** The store and the view, each for its own part. The other answer is the store as the single owner. It fits when every keystroke has to be replayable or restorable from state.
+- **How actions are named.** After what the domain should do, such as `increment` or `search`. TCA recommends the other convention, naming an action after what the user did, such as `incrementButtonTapped`. It fits when the view should carry no decisions at all.
+
+One part of this is still rough: what stays in the view is outside the reducer's tests. A debounce written in the view is one example. Sending every change and debouncing in the reducer puts it under test, at the price of running the reducer on each keystroke.
+
+The next post is about running one reducer on Apple platforms, Android and the web.
