@@ -87,7 +87,7 @@ The task starts on the main actor. The closure a reducer passes to `.async` is d
 
 The cleanup after it runs on the main actor again. A replaced effect skips it; otherwise, it could remove the newer effect registered under the same id.
 
-## Why a lock still has its place in modern concurrency
+## Why I used a lock instead of an actor
 
 `EffectTasks` is the registry that keeps track of tasks: a dictionary of tasks by id.
 
@@ -222,9 +222,9 @@ An id is any `Hashable & Sendable` value, and a private enum is `Sendable` autom
 
 ## 87× faster sends from main-actor code
 
-One more change here was about performance. It removed needless thread switches.
+A review of the library's concurrency turned up needless thread switches: delivering one action from main-actor code took four of them.
 
-A nonisolated `async` function switches to the global concurrent executor on entry. With `NonisolatedNonsendingByDefault` turned on it stays on its caller's actor instead, and `@concurrent` is how a function asks to leave. This library keeps the feature off, and `Send.callAsFunction` was such a function. An `await send(x)` from main-actor code went main, pool, main, pool, main to deliver one action.
+A nonisolated `async` function switches to the global concurrent executor on entry. With `NonisolatedNonsendingByDefault` turned on it stays on its caller's actor instead, and `@concurrent` is how a function asks to leave. This library keeps the feature off, and `Send.callAsFunction` was such a function. An `await send(x)` from main-actor code went main, pool, main, pool, main.
 
 Now the function is `nonisolated(nonsending)`, as in the listing above, so it runs on its caller's actor. So do the other closures the library puts around an effect's work. The work a reducer passes to `.async` is untouched and still runs off the main actor.
 
@@ -234,11 +234,11 @@ You can see a hop without guessing. `swiftc -emit-sil` prints an `// Isolation:`
 
 These are the choices in this post, each with another answer and when it fits.
 
-- **Who holds the task.** The store, by id. The other answer is to hand the feature a cancellable handle, which fits when features need to await or join their own work.
-- **Lifetime.** The store's, or none. It could be the view's, with SwiftUI's `.task(id:)`. If all your async work belongs to a view, you need no registry at all.
+- **Who holds the task.** The store holds it, under its id. The other answer is to hand the feature a cancellable handle, which fits when features need to await or join their own work.
+- **Lifetime.** An effect ends with its store, or is not tracked at all. It could end with the view instead, using SwiftUI's `.task(id:)`. If all your async work belongs to a view, you need no registry at all.
 - **Replacement.** The same id always replaces. The richer answer is operators such as debounce, merge and an optional "cancel in flight". They fit when effects need to compose.
-- **Id collisions.** A convention. Namespacing in the library fits a large team, where a convention is a rule somebody will miss.
-- **A late result.** Dropped. Delivering it fits when a cancelled effect should still report back.
+- **Id collisions.** I left these to a convention. Namespacing in the library fits a large team, where a convention is a rule somebody will miss.
+- **A late result.** It is dropped. Delivering it fits when a cancelled effect should still report back.
 
 Some of this is still rough, and you should know where:
 
