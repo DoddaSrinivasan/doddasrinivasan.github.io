@@ -75,7 +75,7 @@ Two things about this setup kept bothering me time and time again:
 
 ## The problem with state as a struct
 
-The [Observation](https://developer.apple.com/documentation/observation) framework allows tracking individual properties of an `@Observable` class. Store is the Observable class, and `state` is its one tracked property. A SwiftUI view that reads `store.state.isLoading` is recorded as reading the whole `state` struct. Passing `&state` to the reducer, and updating a property, counts as a change to entire `state`. So every property change, revaluated the View, even if that property is not referenced in the View.
+The [Observation](https://developer.apple.com/documentation/observation) framework allows tracking individual properties of an `@Observable` class. Store is the Observable class, and `state` is its one tracked property. A SwiftUI view that reads `store.state.isLoading` observes the store's `state` property. `State` is a struct, so passing `&state` to the reducer and updating a property writes the whole `state` back, and that counts as a change to it. So every property change re-evaluated the view, even if that property is not referenced in the view.
 
 TCA keeps struct state and solves this with a macro of its own, `@ObservableState`, which gives each property of the struct its own tracking. Underneath, the macro builds on Point-Free's Perception library, which replicates Apple's `ObservationRegistrar` and `withObservationTracking` as `PerceptionRegistrar` and `withPerceptionTracking`. That is complex, and it comes with specific answers to struct identity.
 
@@ -102,12 +102,12 @@ What the class gives:
 What it costs:
 
 - **A class gives up what a struct provides for free.** There is no copy of the state from before an action to compare with the one after. Tests assert on individual properties, and snapshots or undo would have to be built by hand.
-- **`Equatable` and `Hashable` are not synthesized automatically.** Swift writes these conformances for a struct. For a class, `==` and `hash(into:)` have to be written by hand and kept in step with every new property.
+- **`Equatable` and `Hashable` are not synthesized for a class.** A struct gets both by declaring the conformance, as long as its stored properties support them. A class needs `==` and `hash(into:)` written by hand and kept in step with every new property.
 - **A reference can be written by anyone who holds it.** The compiler no longer guards the state, which meant state could be updated outside the store's reducer.
 
-In an UDF, only the reducer changes state. With a struct behind `private(set)`, the compiler enforced that. With a class, I needed alternative enforcements.
+In UDF, only the reducer changes state. With a struct behind `private(set)`, the compiler enforced that. With a class, I needed alternative enforcements.
 
-An effect cannot write. The closure that holds its work is `@Sendable`, and the state class is not `Sendable`, so capturing the state in an effect is a compile error. An effect only gets a `send` function, which delivers an action back to the reducer. Ofcourse, one could make state class `Sendable` and by-pass this
+An effect cannot capture the state object. The closure that holds its work is `@Sendable`, and the state class is not `Sendable`, so Swift 6's strict concurrency checking rejects the capture. An effect only gets a `send` function, which delivers an action back to the reducer. Of course, one could make the state class `Sendable` and bypass this.
 
 A view can. `store.state.isLoading = true` compiles, because `state` is an object with `var` properties. What the compiler used to enforce now becomes a SwiftLint rule, or a rule for coding agents. That was a decision I was fine with.
 
@@ -119,7 +119,7 @@ This problem first showed up as a complaint about bindings.
 
 Look again at what the search field needs in the initial setup: a property in state, an action case, a reducer branch that copies the payload into the property, and a `Binding` that reads one and sends the other. All of it moves a string from the text field back to the same text field, and adds no value on the way.
 
-Once the state was a class, I took a shortcut: bindings that wrote into the state object directly. Which removed the ceremony, but it broke the rule that only the reducer changes state.
+Once the state was a class, I took a shortcut: bindings that wrote into the state object directly. That removed the ceremony, but it broke the rule that only the reducer changes state.
 
 ```swift
 Binding(
@@ -134,9 +134,9 @@ These attempts tried to make it cheaper for the store to own the text. The quest
 
 ### What the search domain needs to know
 
-The single responsibility principle. The search domain is responsible for finding results against a given queery. For that it needs to be told what to search for. It has no reason to hold the text while the user is still typing it. Holding the content of a text field is the view's responsibility, like focus or scroll position.
+The single responsibility principle. The search domain is responsible for finding results against a given query. For that it needs to be told what to search for. It has no reason to hold the text while the user is still typing it. Holding the content of a text field is the view's responsibility, like focus or scroll position.
 
-The same mental model applies to actions. An action is the domain's API, so it names what the domain should do and carries what the domain needs. The counter example in the library has these:
+The same mental model applies to actions. An action is the domain's API, so it names what the domain should do and carries what the domain needs. The Counter example in the library has these:
 
 ```swift
 public enum CounterAction: Sendable {
@@ -159,9 +159,9 @@ If the domain only works after something has written `state.query` and then sent
 
 This thinking gave me the model I use now:
 
-- **The store owns what the domain produces and reads.** Results, a loading flag, an error. Only the reducer writes it.
-- **The view owns what its controls produce.** The text being typed, focus, scroll position and whether a sheet is showing, for as long as the domain's logic never reads them.
-- **They communicate in one direction each.** The view sends actions that carry what the domain needs. The store exposes state that the view observes.
+- **The store owns the state the domain keeps.** Results, a loading flag, an error, and any value the domain needs across more than one action. Only the reducer writes it.
+- **The view owns the state of its controls.** The text being typed, focus, scroll position and whether a sheet is showing, for as long as the domain doesn't need to keep them.
+- **Actions carry inputs across.** The view sends the values the domain needs for one operation, such as the search query. The store exposes the resulting state for the view to observe.
 
 The search screen now looks like this:
 
@@ -190,7 +190,7 @@ TextField("Search", text: $draft)
     }
 ```
 
-The text never becomes state. Typing no longer changes anything the store's views observe, and the action cannot arrive with stale text, because it carries its own.
+The text never becomes store state. A keystroke changes only the view's `draft`, and the store's state changes through the action that follows. That action cannot arrive with stale text, because it carries its own.
 
 <Layers
   label="On a search screen, the view owns the text being typed, focus and scroll position, and the store owns the results and the loading flag. Typed text crosses from the view to the store as the payload of an action."
@@ -207,7 +207,7 @@ The text never becomes state. Typing no longer changes anything the store's view
   foot="Typed text crosses over as the payload of an action: `store.send(.search(text))`."
 />
 
-A value that a control produces moves into the store once the domain's logic reads it: a form that is validated on submit, a draft that has to survive the screen going away, or a setting behind a toggle or a slider.
+A value that a control produces moves into the store once the domain needs to keep it: a form that is validated on submit, a draft that has to survive the screen going away, or a setting behind a toggle or a slider.
 
 A control bound to such a value still needs a `Binding`. The bindings that wrote into state are gone, and "Writing state from outside the reducer, including through bindings" is on the library's list of non-goals. In their place is a helper that reads state and sends an action:
 
@@ -235,7 +235,7 @@ These are the choices in this post, each with another answer and when it fits.
 - **The type of state.** An `@Observable` class. The other answer is a struct with per-property tracking from a macro you write or adopt. It fits when you need value semantics: comparing whole states in tests, snapshots or undo.
 - **Who can write.** The reducer, by convention, with a lint rule or a rule for coding agents in place of the compiler's check. A struct kept inside the store gets that check for free.
 - **Who owns state.** The store and the view, each for its own part. The other answer is the store as the single owner. It fits when every keystroke has to be replayable or restorable from state.
-- **How actions are named.** After what the domain should do, such as `increment` or `search`. TCA recommends the other convention, naming an action after what the user did, such as `incrementButtonTapped`. It fits when the view should carry no decisions at all.
+- **How actions are named.** After what the domain should do, such as `increment` or `search`. TCA's maintainers [recommend the other convention](https://github.com/pointfreeco/swift-composable-architecture/discussions/1666), naming an action after what the user did, such as `incrementButtonTapped`. It fits when the view should carry no decisions at all.
 
 One part of this is still rough: what stays in the view is outside the reducer's tests. A debounce written in the view is one example. Sending every change and debouncing in the reducer puts it under test, at the price of running the reducer on each keystroke.
 
