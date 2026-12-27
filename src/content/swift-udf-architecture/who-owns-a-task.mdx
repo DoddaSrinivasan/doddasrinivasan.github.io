@@ -1,0 +1,241 @@
+---
+title: "Who owns a Task in Swift UDF"
+date: 2026-12-27
+draft: true
+kind: "How-to"
+description: "Storing, cancelling and replacing tasks is the most error-prone part of async UI code. Here is how I built it into my own UDF architecture, and the mentionable bugs I hit on the way."
+versions: "Swift 6.4, swift-udf-architecture 0.2.1"
+tags: ["Swift", "Architecture", "UDF", "SwiftConcurrency", "StructuredConcurrency", "TaskCancellation", "MainActor", "iOS"]
+keywords: ["Swift task cancellation architecture", "cancel and replace Swift Task by id", "Swift effect cancellation", "nonisolated(nonsending) Swift", "MainActor send from Task", "Task.isCancelled race", "build your own UDF effects"]
+---
+
+import Callout from '../../components/Callout.astro';
+import Lanes from '../../components/diagrams/Lanes.astro';
+
+In the [first post](/swift-udf-architecture/reinventing-the-wheel-on-purpose/), I introduced the two questions that drove me to write my own UDF library:
+
+<Callout label="Two questions">
+1. How much of a UDF framework do I actually need?
+2. How much of structured concurrency could an architecture simplify?
+</Callout>
+
+This post answers a key part of the second question: task management. Who stores a task, what cancels it, and what replaces it when a newer one starts.
+
+If unidirectional data flow (UDF) is new to you, the loop is short. A view sends an action to a store. A function called a reducer changes the state and may return an effect, which could be asynchronous work. The store runs the effect, and the effect communicated back with another action.
+
+Take a search feature that fetches results as the user types. This is the effect its reducer returns on every keystroke:
+
+```swift
+// Same id: a new search cancels and replaces the previous one.
+return .async(id: SearchEffectId.search) { send in
+    try? await Task.sleep(for: .milliseconds(300))
+    guard !Task.isCancelled else { return }
+    let results = await SearchAPI().search(query)
+    await send(.resultsLoaded(results))
+}
+```
+
+The feature stores no task and never calls `task?.cancel()`. Typing again starts an effect with the same id, and the search that is still running is cancelled. A small amount of code in [the library](https://github.com/DoddaSrinivasan/swift-udf-architecture) makes that work. This post walks through it, and through the mentionable bugs I hit along the way.
+
+## The model
+
+An effect is async work with two labels on it: an id and an owner.
+
+- **The id decides replacement.** Starting an effect cancels the running effect with the same id.
+- **The owner decides lifetime.** There are two: `store` and `application`
+
+
+A `.store` effect, the default, ends with its screen. An `.application` effect is started and then let go, for the rare work that should outlive the screen, such as an analytics call.
+
+## How the store runs an effect
+
+The store hands every effect to an `EffectRunner`. This is its `run`, slightly trimmed:
+
+```swift
+func run(_ effect: Effect<Action>, send: Send<Action>) {
+    // Cancels whatever is running under this id. 
+    // A reducer can also return a bare `.cancel(id:)`, and that one stops after this line.
+    tasks.cancel(id: effect.id)
+
+    guard case let .run(work) = effect.operation else {
+        return
+    }
+
+    // Weak, so a running effect can't keep the store alive and block its deinit cancellation.
+    // On the main actor, so the cleanup can't interleave with another effect being registered.
+    let task = Task { @MainActor [weak self, weak tasks = self.tasks] in
+        await work(send)
+
+        // Remove finished effect, if not cancelled
+        // We could have cancelled the task above with same Id
+        if !Task.isCancelled {
+            tasks?.cancel(id: effect.id)
+        }
+        self?.effectFinished()
+    }
+
+    switch effect.owner {
+    case .store:
+        tasks.store(id: effect.id, task: task)
+    case .application:
+        // An `.application` effect is never stored, so nothing can reach it later.
+        break
+    }
+}
+```
+
+The task starts on the main actor. The closure a reducer passes to `.async` is a plain `async` closure, so the work moves to the thread pool as soon as it is entered. Only the cleanup after it runs on the main actor, and a replaced effect skips it, or it would remove its replacement.
+
+
+## Why Locks still own its place in modern concurrency
+
+`EffectTasks` is the registry that keeps track of tasks: a dictionary of tasks by id.
+
+```swift
+final class EffectTasks: Sendable {
+    private let identifiedTasksBox: LockedBox<[AnyHashable: Task<Void, Never>]> = LockedBox([:])
+
+    func store<Id: EffectId>(id: Id, task: Task<Void, Never>) {
+        // store the task by Id
+    }
+
+    func cancel<Id: EffectId>(id: Id) {
+        // Cancel the task by Id
+    }
+
+    deinit {
+        // Cancel all tasks
+    }
+}
+```
+
+That `deinit` is how a store's effects end with it. The store owns the effect runner, the effect runner owns the registry, and the tasks hold both weakly. When the screen drops its store, the registry goes too and cancels everything in it.
+
+The dictionary is guarded by a lock, and `LockedBox` is a small wrapper around one. An actor would be the usual choice. With an actor, `store` and `cancel` need an `await`, and each one is a suspension point the code has no other need for. `run` would become `async`, and so would `store.send`, which views call synchronously. Worse, each of those suspension points is an opening for an [actor reentrancy bug](https://forums.swift.org/t/actor-reentrancy-bugs-in-real-apps-5-patterns-and-how-to-fix-them/91384).
+
+With a lock, registering never suspends. Cancel the old task, start the new one and register it all happen in one stretch on the main actor. The lock itself is for `deinit`, which runs on whichever thread releases the last reference.
+
+## How an effects communicate back
+
+An effect must not touch state directly. It gets a `Send` which can only deliver an action to `Store`.
+
+```swift
+public struct Send<Action>: Sendable {
+    private let deliver: @MainActor @Sendable (Action) -> Void
+
+    init(_ deliver: @escaping @MainActor @Sendable (Action) -> Void) {
+        // Replacing and cancelling effects also happen on the main actor, so checking here, after the
+        // hop, leaves no gap in which a cancel can land before the action is delivered.
+        self.deliver = { action in
+            guard !Task.isCancelled else { return }
+            deliver(action)
+        }
+    }
+
+    /// Sends an action on the main actor, returning once the reducer has run. Dropped if the task is cancelled.
+    public nonisolated(nonsending) func callAsFunction(_ action: sending Action) async {
+        // Only saves a cancelled effect the hop: the check in `init` still decides.
+        guard !Task.isCancelled else { return }
+        await deliver(action)
+    }
+}
+```
+
+`deliver` is a main-actor closure that calls the store's `send`. Awaiting it hops to the main actor and returns after the reducer has run, so the actions of one effect arrive in the order it sent them.
+
+The small peice of code is where significant bugs creaped in.
+
+### Actions arrived on the wrong thread
+
+In the first version, `send` was a synchronous function:
+
+```swift
+public struct Send<Action>: @unchecked Sendable {
+    private let _send: (Action) -> Void
+
+    public func callAsFunction(_ action: Action) {
+        // …
+        _send(action)
+    }
+}
+```
+
+The closure in `_send` was created inside the main-actor store, and it called the store. But the effect called it from the thread pool, so the reducer ran there too. On iOS that was a silent data race on the state. The same Swift code also runs on Android, and there it was a crash, because the state bridged to Kotlin checks which thread it is on.
+
+The compiler could have caught this, but I had checks switch off. Thus, `@unchecked Sendable` let a closure that isn't `Sendable` travel to another thread.
+
+The fix made `send` an `async` function with a `@MainActor` closure inside. The compiler now enforces the hop, and the effect waits for the delivery.
+
+### A cancelled effect could still deliver
+
+Cancellation in Swift is cooperative. A cancelled task keeps running until it checks. So a replaced search could finish its request and still send its results, over the newer ones.
+
+The obvious fix is in the effect: check `Task.isCancelled` just before sending. That leaves a gap. The check runs off the main actor and the delivery on it, and a keystroke that cancels the effect fits between the two.
+
+The fix moves the check to the other side of the hop, into the `deliver` closure above. Cancelling happens on the main actor and so does delivering. There is no `await` between the check and the delivery, so nothing else on the main actor can run between them.
+
+<Lanes
+  label="Typing again cancels effect A and starts effect B. A's request returns late and A sends its results, but on the main actor its task is cancelled, so the action is dropped. B's action is delivered."
+  lanes={["Main actor", "Off the main actor"]}
+  events={[
+    { lane: 1, text: 'The user types "sw"', sub: "starts effect A with id `.search`" },
+    { lane: 2, span: "Effect A", text: "A waits 300 ms", sub: "then calls the API" },
+    { lane: 1, text: 'The user types "swi"', sub: "same id: cancels A, starts effect B" },
+    { lane: 2, span: "Effect A", tone: "cancelled", text: "A's request returns late", sub: "`await send(.resultsLoaded)`" },
+    { lane: 1, tone: "dropped", tag: "dropped", text: "A's send arrives", sub: "`Task.isCancelled` is true, so the reducer never sees the action" },
+    { lane: 2, span: "Effect B", text: "B finishes", sub: "`await send(.resultsLoaded)`" },
+    { lane: 1, tone: "delivered", tag: "delivered", text: "B's send arrives", sub: "the reducer runs with B's results" },
+  ]}
+  spans={[
+    { name: "Effect A", from: 1, to: 5, cancelledAt: 3, cancelledText: "cancelled, still running" },
+    { name: "Effect B", from: 3, to: 7 },
+  ]}
+  foot="Cancelling a task only asks it to stop. The check on the main actor keeps the late result out."
+/>
+
+The second check, in `callAsFunction`, saves a cancelled task the trip to the main actor. The first check is still the one that decides.
+
+What came out of this is a simple guarantee: a cancelled effect's work may still run, but it can no longer change state.
+
+## Effect ids as a private enum
+
+I started with strings as ids. That works until two features share a store. Ids are compared across a whole store, and a child feature embedded in a parent runs its effects in the parent's store. Two features that both use `"load"` cancel each other.
+
+I decided against namespacing ids in the library. The convention is a private enum per feature:
+
+```swift
+private enum FeedEffectId: Hashable {
+    case load
+    case refresh(Row.ID)
+}
+```
+
+Values of different enum types never compare equal, so two features cannot collide by accident. The enum alone doesn't separate several instances of one feature, such as list rows. Those ids get an associated value, like `refresh(Row.ID)`.
+
+## 87× faster sends from main-actor code
+
+One more change here was about performance. It removed needless thread switches.
+
+In Swift 6 mode, unless `NonisolatedNonsendingByDefault` is turned on, a nonisolated `async` function switches to the thread pool on entry. `Send.callAsFunction` was one. An `await send(x)` from main-actor code went main, pool, main, pool, main to deliver one action.
+
+Now the function is `nonisolated(nonsending)`, as in the listing above, so it runs on its caller's actor. So do the other closures the library puts around an effect's work. The work a reducer passes to `.async` is untouched and still runs off the main actor.
+
+You can see a hop without guessing. `swiftc -emit-sil` prints an `// Isolation:` line for every closure and a `hop_to_executor` instruction for every switch, and Instruments shows the same at runtime. On my Mac, a trace of five sends showed 20 switches before the change and none after, and one send went from 11.2 to 0.13 µs. Those are measurements of one machine and a command-line process. The SIL output also lists every closure the compiler has not pinned to an actor, so you can fix them all in one change.
+
+## What I chose, and the alternatives
+
+These are the choices in this post, each with another answer and when it fits.
+
+- **Who holds the task.** The store, by id. The other answer is to hand the feature a cancellable handle, which fits when features need to await or join their own work.
+- **Lifetime.** The store's, or none. It could be the view's, with SwiftUI's `.task(id:)`. If all your async work belongs to a view, you need no registry at all.
+- **Replacement.** The same id always replaces. The richer answer is operators such as debounce, merge and an optional "cancel in flight". They fit when effects need to compose.
+- **Id collisions.** A convention. Namespacing in the library fits a large team, where a convention is a rule somebody will miss.
+- **A late result.** Dropped. Delivering it fits when a cancelled effect should still report back. Here, work that must finish regardless is an `.application` effect, which nothing cancels.
+- **The registry.** A lock. An actor fits when `send` is already `async` and a suspension while registering can't lose a cancel.
+
+Some of this is still rough, and you should know where:
+
+- **A store's `deinit` cancels its effects, but doesn't wait for them.** A flow such as log out and then wipe the data needs to know the work has stopped. That needs an explicit shutdown, which doesn't exist yet.
+- **An `.application` effect can outlive its store, and then its actions have nowhere to go.** Once the store is gone, a debug build stops at an assertion and a release build drops the action.
+
+The next post is about the other half of ownership: what counts as state, and who may write it.
