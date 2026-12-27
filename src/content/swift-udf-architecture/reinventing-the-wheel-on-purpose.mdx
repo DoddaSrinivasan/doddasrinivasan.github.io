@@ -33,15 +33,13 @@ By late 2024, the project had been sitting for a while, and it was time for a re
 - With a single store, passing actions up and down between parent and child features was painful.
 - Lists weren't performant enough for what I needed.
 
-One direction being explored was multiple stores, with the promise that 2.0 would change things significantly.
-
-To be fair, TCA is a great library. But personally, it felt like using an axe to chop vegetables. That became my first question: **how much of this do I actually need?**
+TCA suggested multiple stores, with the promise that 2.0 would change things significantly. To be fair, TCA is a great library. But personally, it felt like using an axe to chop vegetables. That became my first question: **how much of this do I actually need?**
 
 Around the same time I was working through Antoine van der Lee's [Swift Concurrency course](https://www.avanderlee.com/swift/swift-concurrency-course-tutorial-book/). Structured concurrency has a steep learning curve. Task management, actors, `Sendable` and the rest can be overwhelming when they all arrive together. That became my second question: **how much of this could an architecture simplify?**
 
-## What I needed from it
+## Platform engineer's lens
 
-As a mobile platform engineer, one of my jobs is to take complexity away from the teams building features, so they can spend their time on the product. I looked at my own app the same way, and in October 2025 I rewrote it with those two questions in front of me.
+As a mobile platform engineer, I strive to take complexity away from the teams building features, so they can spend their time on the product. I looked at my app no differently, and in October 2025 I rewrote it with those two questions in front of me.
 
 <Callout label="Two questions">
 1. How much of a UDF framework do I actually need?
@@ -51,13 +49,11 @@ As a mobile platform engineer, one of my jobs is to take complexity away from th
 With these questions in hand, I started defining the goals and non-goals of my foundational blocks. The list of things I wanted the architecture to take on was short:
 
 - **Task management.** Storing a task, cancelling it, replacing it when a newer one starts. It is the most error-prone part of async UI code, and no team should have to write it by hand in every feature.
-- **Strict concurrency.** State changes on the main actor. Async work runs off it. There is one door between the two.
+- **Strict concurrency.** State changes on the main actor. Async work runs off it, hopping only when needed. There is one door between the two.
 
 Everything else I wanted left alone: where view state lives, how features talk to each other, and how dependencies get in. Those change from app to app.
 
-It also had to stay small enough to change. When my needs change, I'd rather edit a few hundred lines I understand than wait for a roadmap.
-
-I wrote the goals into the README of the first commit. A year later they have barely changed:
+Below are the goals from the first commit's README. A year later they have barely changed:
 
 | Goals | Non-goals |
 |---|---|
@@ -67,7 +63,7 @@ I wrote the goals into the README of the first commit. A year later they have ba
 | Strong mental models over magic | Abstractions that hide cancellation or ownership |
 | Swift Concurrency first | Replacing Combine or SwiftUI |
 
-If you build your own, start there. The non-goals column is the one that keeps a small thing small.
+If you build your own, start there. The non-goals column is what keeps a small thing small.
 
 ## The concept is the same
 
@@ -113,11 +109,9 @@ func send(_ action: Action) {
 }
 ```
 
-That's the core. The interesting part isn't the loop itself. It is what happens around it.
-
 ## The hard part is ownership
 
-The loop is simple. The harder part is ownership: who owns a task, and who owns the state. I needed more than one attempt at both.
+The loop is simple. The harder part is ownership: who owns a task, and who owns the state and how they interact. I needed more than one attempt at both.
 
 ### Tasks
 
@@ -146,15 +140,15 @@ To build it, I had to answer questions a library normally answers for you:
 - Which thread does its result come back on?
 - What happens to a result that arrives after the effect was cancelled?
 
-I had taken a course on exactly this, and I still got two of them wrong. For almost a year, an effect's action could reach the store on whichever thread the effect happened to be on. On iOS that was a silent race. On Android it was a crash. And a cancelled effect could still deliver a late result. Checking for cancellation before sending the result left a gap: cancellation could happen between the check and the send.
+I had taken a whole course on concurrency, and yet got a couple of them wrong. For almost a year, an effect's action could reach the store on whichever thread the effect happened to be on. On iOS that was a silent race. On Android it was a crash. And a cancelled effect could still deliver a late result. Checking for cancellation before sending the result left a gap: cancellation could happen between the check and the send.
 
-Both are now fixed. This is what I mean by learning structured concurrency by building on it.
+Most are now fixed. This is what I mean by learning structured concurrency by building on it.
 
 ### State
 
-State took a couple of takes too. In the first, the store owned all of the state, including what the user was typing into a text field. To make that work with SwiftUI, I built bindings into the store. It felt like working around the system, and like re-inventing things SwiftUI already has.
+State took a couple of takes too. In the first, the store owned all of the state, including what the user was typing into a text field. To make that work with SwiftUI, I built bindings into the store. It felt like working around the system, re-inventing things SwiftUI already does best.
 
-In the second, state is split by owner. What only the view cares about stays in the view. The store owns what the feature's logic reads, and text input reaches it as an action. Most of the complexity of the first take went away with that move.
+In the second take, I split state by owner. What only the view cares about stays in the view. The store owns what the feature's logic reads, and text input reaches it as an action. Most of the complexity of the first take went away with that move. It's closer to TCA, but without the mental overhead of `BindableAction` and teams needing to learn and be up to date with a framework.
 
 <Callout label="Why these decisions matter">
 A library you adopt has answers to these questions already. But do those answers suit the app you are building? Most times yes, a few times no. And you probably don't know those answers, because you never asked the question.
@@ -172,7 +166,7 @@ That includes working Compose previews. Achieving this meant making the feature 
 
 **The same core runs on every platform.**
 
-The tracing module I had written in the first week didn't fit that, so I took it out. It came back in December as one small function and a pattern in [its README](https://github.com/DoddaSrinivasan/swift-udf-architecture/blob/main/README.md).
+The tracing module I had written in the first week didn't fit that, so I took it out. It came back way later as one small function and a pattern in [its README](https://github.com/DoddaSrinivasan/swift-udf-architecture/blob/main/README.md).
 
 **The browser gets a native UI as well.**
 
@@ -184,16 +178,16 @@ With an external library I didn't own, each of those would have been a fork, a w
 
 Owning such a layer is not free.
 
-- **There is no ecosystem.** No exhaustive test store, no navigation tools, no dependency system, no effect combinators. A reducer returns at most one effect. TCA ships beyond the loop, which is something I don't need.
+- **There is no ecosystem.** No exhaustive test store, no navigation tools, no dependency system, no effect combinators. A reducer returns at most one effect. TCA ships beyond the loop, which is something I didn't need.
 - **The bugs are mine.** Two effect bugs lived in the code for a year. With only a small set of users, correctness bugs get harder to find.
-- **You need to know Swift Concurrency.** The library doesn't hide tasks and actors. It gives them an owner. If cancellation is new to you, this is the harder road.
+- **You still need to know Swift Concurrency.** The library doesn't hide tasks and actors. It gives them an owner. If cancellation is new to you, this is the harder road.
 - **There is no community around it.** ArchivePulse is a pet project with one engineer. On a team, every new joiner has to learn an architecture that nobody outside the team has written about.
 
 These are real trade-offs. Owning the code gives me flexibility, but it also means owning the maintenance, documentation and learning curve.
 
 ## Being pragmatic
 
-Owning your foundation doesn't mean writing everything yourself. For each layer I ask two things: is this where my app's needs are specific, and is it small enough for me to understand fully?
+Owning your foundation doesn't mean rewriting everything yourself. For each layer I ask two things: is this where my app's needs are specific, and is it small enough for me to understand fully?
 
 The architecture passes both. Every feature stands on it, my needs for it are specific, and it is small.
 
@@ -215,7 +209,7 @@ The intention is never that you adopt [this repository](https://github.com/Dodda
 
 Each post takes one decision, shows how that piece is built, what I chose and what the alternatives cost:
 
-- **Who owns a task?** Effects, ids and cancellation, and the two bugs above.
+- **Task Management in Swift UDF.** Effects, ids and cancellation, and the two bugs above.
 - **What counts as state, and who may write it.** Why state is a class, and why text input isn't state.
 - **One reducer on three runtimes.** What the architecture had to give up to run on Apple platforms, on Android and as Wasm in the browser.
 - **How features talk without sharing a store.** Flows and services instead of one store tree.
