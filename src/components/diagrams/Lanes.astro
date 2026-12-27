@@ -1,0 +1,111 @@
+---
+import { z } from 'astro/zod';
+import { parseProps } from '../../lib/props';
+import { inlineMarkdown } from '../../lib/text';
+
+// Spans point at events by the number the diagram shows, so the first event is 1.
+const schema = z
+  .strictObject({
+    label: z.string(),
+    lanes: z.tuple([z.string(), z.string()]),
+    events: z
+      .array(
+        z.strictObject({
+          lane: z.union([z.literal(1), z.literal(2)]),
+          text: z.string(),
+          sub: z.string().optional(),
+          tag: z.string().optional(),
+          tone: z.enum(['cancelled', 'dropped', 'delivered']).optional(),
+          span: z.string().optional(),
+        }),
+      )
+      .min(2),
+    spans: z
+      .array(
+        z.strictObject({
+          name: z.string(),
+          from: z.int().min(1),
+          to: z.int().min(1),
+          cancelledAt: z.int().optional(),
+          cancelledText: z.string().optional(),
+        }),
+      )
+      .default([]),
+    foot: z.string().optional(),
+    caption: z.string().optional(),
+  })
+  .superRefine(({ events, spans }, ctx) => {
+    spans.forEach(({ from, to, cancelledAt }, i) => {
+      if (from >= to || to > events.length) {
+        ctx.addIssue({ code: 'custom', path: ['spans', i], message: `from and to must be event numbers in order, up to ${events.length}` });
+      }
+      if (cancelledAt !== undefined && (cancelledAt <= from || cancelledAt >= to)) {
+        ctx.addIssue({ code: 'custom', path: ['spans', i, 'cancelledAt'], message: 'must be an event between from and to' });
+      }
+    });
+    events.forEach(({ span }, i) => {
+      if (span !== undefined && !spans.some(({ name }) => name === span)) {
+        ctx.addIssue({ code: 'custom', path: ['events', i, 'span'], message: `no span is named "${span}"` });
+      }
+    });
+  });
+type Props = z.input<typeof schema>;
+
+const { label, lanes, events, spans, foot, caption } = parseProps(schema, Astro.props, 'Lanes', Astro.url);
+
+// A card is two columns wide and starts one column after the previous event, so cards in alternating lanes overlap in time.
+const laneEnd = { 1: 1, 2: 1 };
+let previous = 0;
+const cards = events.map((event, i) => {
+  const col = Math.max(previous + 1, laneEnd[event.lane]);
+  previous = col;
+  laneEnd[event.lane] = col + 2;
+  return { ...event, n: i + 1, col };
+});
+const cols = Math.max(laneEnd[1], laneEnd[2]) - 1;
+
+const bars = spans.flatMap(({ name, from, to, cancelledAt, cancelledText }, s) => {
+  const bar = (text: string | undefined, start: number, end: number, className: string) => ({
+    text,
+    className,
+    style: `--s: ${s}; --from: ${start}; --to: ${end}; --from-col: ${cards[start - 1].col}; --to-col: ${cards[end - 1].col}`,
+  });
+  return cancelledAt === undefined
+    ? [bar(name, from, to, 'lanes-start lanes-end')]
+    : [bar(name, from, cancelledAt, 'lanes-start'), bar(cancelledText, cancelledAt, to, 'lanes-end lanes-dead')];
+});
+
+const links = cards.flatMap(({ lane, span, n, col, tone }) =>
+  spans.flatMap(({ name, from, to, cancelledAt }, s) => {
+    if (span !== name && ![from, to, cancelledAt].includes(n)) return [];
+    const direction = lane === 2 ? 'lanes-tick' : n === to ? 'lanes-up' : 'lanes-down';
+    return [{ className: [direction, { 'lanes-link-dropped': tone === 'dropped' }], style: `--s: ${s}; --n: ${n}; --col: ${col}` }];
+  }),
+);
+---
+
+<figure class="dg lanes" role="group" aria-label={label}>
+  <ol class="lanes-map" style={`--cols: ${cols}; --spans: ${spans.length}`}>
+    {lanes.map((title, i) => (
+      <li class:list={['lanes-lane', `lanes-lane-${i + 1}`]} aria-hidden="true"><strong set:html={inlineMarkdown(title)} /></li>
+    ))}
+    {bars.map(({ text, className, style }) => (
+      <li class:list={['lanes-bar', className]} style={style}>{text && <span set:html={inlineMarkdown(text)} />}</li>
+    ))}
+    {links.map(({ className, style }) => (
+      <li class:list={['dg-v lanes-link', className]} style={style} aria-hidden="true"></li>
+    ))}
+    {cards.map(({ lane, text, sub, tag, tone, n, col }) => (
+      <li class:list={['dg-box dg-prose lanes-event', `lanes-in-${lane}`, tone && `lanes-${tone}`]} style={`--n: ${n}; --col: ${col}`}>
+        <div class="lanes-head">
+          <span class="lanes-num" aria-hidden="true">{n}</span>
+          <span class="lanes-where" set:html={inlineMarkdown(lanes[lane - 1])} />
+          {tag && <span class="loop-tag lanes-tag">{tag}</span>}
+        </div>
+        <strong set:html={inlineMarkdown(text)} />{sub && <span set:html={inlineMarkdown(sub)} />}
+      </li>
+    ))}
+  </ol>
+  {foot && <div class="dg-foot" set:html={inlineMarkdown(foot)} />}
+  {caption && <figcaption set:html={inlineMarkdown(caption)} />}
+</figure>
